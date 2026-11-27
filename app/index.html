@@ -248,8 +248,10 @@ h1.page { font-size: 20px; margin: 4px 0 12px; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="demo.js"></script>
 <script src="parser.js"></script>
+<script src="coc.js"></script>
 <script src="logic.js"></script>
 <script src="pdfs.js"></script>
 <script>
@@ -531,57 +533,56 @@ async function renderPages(pdf, pageNums, maxW) {
   return out;
 }
 
-// ---------- CoC auslesen ----------
-const FIN_RE = /\b([A-HJ-NPR-Z0-9]{17})\b/;
+// ---------- CoC-Unterlagen (Brief + Schein + CoC in einem PDF) ----------
+function kiFehlerText(code) {
+  if (code === "not_granted") return "KI-Auslesen wurde nicht erlaubt (Abfrage „Claude verwenden“ abgelehnt).";
+  if (code === "rate_limited") return "KI gerade ausgelastet, bitte in einer Minute erneut versuchen.";
+  return "KI-Auslesen fehlgeschlagen (" + code + ").";
+}
 
-async function readCoc(file, onStep) {
-  let images = [];
-  let text = "";
-  const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || "");
-  if (isPdf) {
-    onStep("PDF wird geöffnet …");
-    const buf = await file.arrayBuffer();
-    const { pdf, pages } = await pdfPages(buf);
-    text = pages.map((p) => p.map((i) => i.str).join(" ")).join("\n").replace(/\s+/g, " ").trim();
-    const withText = pages.map((p, i) => [i + 1, p.filter((x) => x.str.trim()).length]).filter((x) => x[1] > 0).map((x) => x[0]);
-    const nums = (withText.length ? withText : pages.map((_, i) => i + 1)).slice(0, 4);
-    onStep("Seiten werden für die KI vorbereitet …");
-    images = await renderPages(pdf, nums, 1700);
-  } else if (/^image\//.test(file.type)) {
-    images = [file];
+async function analyseUnterlagen(files, onStep) {
+  onStep(files.length > 1 ? "Dateien werden zusammengeführt …" : "PDF wird vorbereitet …");
+  const merged = await window.Coc.zusammenfuehren(files);
+  let a;
+  try {
+    a = await window.Coc.analysieren(merged.bytes, S.sample, onStep);
+  } catch (e) {
+    if (!(e && e.code)) throw e;
+    a = await window.Coc.analysieren(merged.bytes, null, onStep);
+    a.kiFehler = e.code;
   }
-  const regexFin = (text.toUpperCase().match(FIN_RE) || [])[1] || null;
+  return Object.assign({ merged }, a);
+}
 
-  if (!S.sample) {
-    return { fin: regexFin, _hinweis: "KI-Auslesen ist in dieser Ansicht nicht verfügbar. Bitte Felder von Hand ergänzen." };
+async function speichereUnterlagen(merged, seiten, total, typen) {
+  const base = merged.name.replace(/\.pdf$/i, "");
+  const coc = await storeFile(new File([merged.bytes], merged.name, { type: "application/pdf" }), "application/pdf");
+  let cocAuszug = null;
+  if (seiten.length && seiten.length < total) {
+    const blob = await window.Coc.auszug(merged.bytes, seiten);
+    cocAuszug = await storeFile(new File([blob], base + "_nur_CoC.pdf", { type: "application/pdf" }), "application/pdf");
   }
-  let limits = null;
-  try { limits = await S.sample.limits(); } catch (e) { /* ohne Bilder */ }
-  const maxImg = limits && limits.images ? limits.images.maxCount : 0;
-  const imgs = images.slice(0, Math.max(0, Math.min(maxImg, 4)));
-  const prompt = [
-    "Du liest ein deutsches CoC-Papier (EG-Übereinstimmungsbescheinigung) eines Neuwagens aus.",
-    imgs.length ? `Angehängt sind ${imgs.length} Seite(n) als Bild.` : "Es sind keine Bilder angehängt.",
-    text ? "Zusätzlich der im PDF eingebettete Text (kann unvollständig sein):\n<<<\n" + text.slice(0, 9000) + "\n>>>" : "",
-    "Antworte NUR mit einem JSON-Objekt mit genau diesen Feldern:",
-    '{"fin": "17-stellige Fahrzeug-Identifizierungsnummer (Feld 0.10 / E) oder null",',
-    ' "marke": "Fabrikmarke (Feld 0.1), z. B. Mercedes-Benz, Audi, BMW, Škoda, Kia",',
-    ' "modell": "Handelsbezeichnung (Feld 0.2.1), kurz, z. B. Q3 Sportback 45 TFSI e",',
-    ' "typVariante": "Typ / Variante / Version (Feld 0.2) oder null",',
-    ' "antrieb": "Benzin | Diesel | Hybrid | Plug-in-Hybrid | Elektro | sonstiges",',
-    ' "elektro": true NUR bei reinem Elektrofahrzeug (BEV, kein Verbrennungsmotor), sonst false,',
-    ' "leistungKw": Zahl oder null,',
-    ' "reifen": "Reifen-/Rad-Kombinationen aus Feld 35, kurz, mehrere mit Semikolon, z. B. 235/55 R18 104H; 255/45 R19 104V" oder null,',
-    ' "unsicher": "kurzer Hinweis zu unleserlichen oder unsicheren Feldern" oder null}',
-    "Erfinde nichts. Unbekanntes als null.",
-  ].filter(Boolean).join("\n");
-  onStep("KI liest das CoC-Papier …");
-  const out = await S.sample.json(prompt, imgs.length ? { images: imgs, modelTier: "default" } : { modelTier: "default" });
-  const res = out && typeof out === "object" ? out : {};
-  if (res.fin) res.fin = String(res.fin).replace(/\s/g, "").toUpperCase();
-  if (!res.fin && regexFin) res.fin = regexFin;
-  if (regexFin && res.fin && regexFin !== res.fin) res._hinweis = `Achtung: Im PDF-Text steht die FIN ${regexFin}, die KI hat ${res.fin} gelesen. Bitte prüfen.`;
-  return res;
+  return { coc, cocAuszug, cocSeiten: seiten, cocSeitenGesamt: total, cocTypen: typen || null };
+}
+
+// Fahrzeugdaten aus der Analyse in Felder übernehmen (onlyEmpty: vorhandene Werte nicht überschreiben)
+function datenPatch(d, f, onlyEmpty) {
+  const p = {};
+  const map = [["fin", d.fin], ["marke", d.marke], ["modell", d.modell], ["antrieb", d.antrieb], ["cocReifen", d.reifen], ["kennzeichen", d.kennzeichen], ["typVariante", d.typVariante], ["leistungKw", d.leistungKw]];
+  for (const [k, v] of map) if (v != null && v !== "" && (!onlyEmpty || !f[k])) p[k] = v;
+  if (typeof d.elektro === "boolean" && (!onlyEmpty || !f.antrieb)) p.elektro = d.elektro;
+  return p;
+}
+
+function analyseText(a) {
+  const t = [];
+  t.push(`${a.total} Seite${a.total === 1 ? "" : "n"}: ${window.Coc.seitenUebersicht(a.typen)}.`);
+  if (!S.sample) t.push("KI-Auslesen gibt es nur angemeldet in claude.ai. Seiten wurden über den Text erkannt, Fahrzeugdaten bitte von Hand ergänzen.");
+  else if (a.kiFehler) t.push(kiFehlerText(a.kiFehler) + " Fahrzeugdaten bitte von Hand ergänzen.");
+  else if (a.ki) t.push("Fahrzeugdaten übernommen, bitte kurz prüfen.");
+  if (a.daten && a.daten.unsicher) t.push("Unsicher: " + a.daten.unsicher);
+  if (a.hinweis) t.push(a.hinweis);
+  return t.join(" ");
 }
 
 // =====================================================================
@@ -748,32 +749,22 @@ function StammdatenForm({ f, set, settings, compact }) {
 function NeuerVorgang({ onClose, onCreated }) {
   const st = useStore();
   const [f, setF] = useState(emptyFall(st.settings));
-  const [coc, setCoc] = useState(null); // {file}
+  const [unterl, setUnterl] = useState(null); // Analyse-Ergebnis inkl. merged
+  const [seitenSpec, setSeitenSpec] = useState("");
   const [busy, setBusy] = useState(null);
   const [info, setInfo] = useState(null);
   const [saving, setSaving] = useState(false);
 
   async function onCoc(files) {
-    const file = files[0];
-    setCoc({ file });
-    setInfo(null);
+    setInfo(null); setUnterl(null);
     try {
-      const r = await readCoc(file, setBusy);
-      const next = Object.assign({}, f);
-      if (r.fin) next.fin = r.fin;
-      if (r.marke) next.marke = r.marke;
-      if (r.modell) next.modell = r.modell;
-      if (r.antrieb) next.antrieb = r.antrieb;
-      if (typeof r.elektro === "boolean") next.elektro = r.elektro;
-      if (r.reifen) next.cocReifen = r.reifen;
-      if (r.typVariante) next.typVariante = r.typVariante;
-      if (r.leistungKw) next.leistungKw = r.leistungKw;
-      setF(next);
-      const notes = [r.unsicher, r._hinweis].filter(Boolean);
-      setInfo({ ok: !!(r.fin || r.marke), text: notes.length ? notes.join(" ") : "Fahrzeugdaten aus dem CoC übernommen. Bitte kurz prüfen." });
+      const a = await analyseUnterlagen(files, setBusy);
+      setUnterl(a);
+      setSeitenSpec(window.Coc.formatSeiten(a.cocSeiten));
+      setF(Object.assign({}, f, datenPatch(a.daten || {}, f, false)));
+      setInfo({ ok: a.ki && !a.kiFehler, text: analyseText(a) });
     } catch (e) {
-      const code = e && e.code;
-      setInfo({ ok: false, text: code === "not_granted" ? "KI-Auslesen wurde nicht erlaubt. Bitte Felder von Hand ausfüllen." : code === "rate_limited" ? "KI gerade ausgelastet. In einer Minute erneut versuchen oder von Hand ausfüllen." : "CoC konnte nicht ausgelesen werden (" + (code || e.message || "Fehler") + "). Bitte Felder von Hand ausfüllen." });
+      setInfo({ ok: false, text: "Unterlagen konnten nicht gelesen werden (" + (e.message || e) + "). Bitte Felder von Hand ausfüllen." });
     } finally { setBusy(null); }
   }
 
@@ -781,12 +772,17 @@ function NeuerVorgang({ onClose, onCreated }) {
     if (!f.nachname.trim()) { toast("Bitte mindestens den Nachnamen eintragen."); return; }
     setSaving(true);
     try {
-      let cocRef = null;
-      if (coc) cocRef = await storeFile(coc.file);
+      let unterlagen = { coc: null, cocAuszug: null, cocSeiten: null, cocSeitenGesamt: null, cocTypen: null };
+      if (unterl) {
+        setBusy("Speichere Unterlagen …");
+        const seiten = window.Coc.parseSeiten(seitenSpec, unterl.total);
+        unterlagen = await speichereUnterlagen(unterl.merged, seiten.length ? seiten : unterl.cocSeiten, unterl.total, unterl.typen);
+        setBusy(null);
+      }
       const vorschlag = L.empfaengerVorschlag(f.marke, st.settings);
       const data = Object.assign({}, f, {
         fin: (f.fin || "").toUpperCase(),
-        coc: cocRef,
+        coc: unterlagen.coc, cocAuszug: unterlagen.cocAuszug, cocSeiten: unterlagen.cocSeiten, cocSeitenGesamt: unterlagen.cocSeitenGesamt, cocTypen: unterlagen.cocTypen,
         status: f.bezug === "selbst" ? "bestellt" : "angelegt",
         angebote: [], gewaehlterSatz: null,
         ablauf: vorschlag ? vorschlag.ablauf : "", empfaengerId: vorschlag ? vorschlag.id : "", adresse: vorschlag ? vorschlag.adresse : "",
@@ -796,15 +792,19 @@ function NeuerVorgang({ onClose, onCreated }) {
       const id = await createFall(data);
       toast("Vorgang angelegt");
       onCreated(id);
-    } catch (e) { /* toast kam schon */ } finally { setSaving(false); }
+    } catch (e) { if (!e || !e.code) toast("Speichern fehlgeschlagen: " + ((e && e.message) || e)); } finally { setSaving(false); setBusy(null); }
   }
 
   return html`<${Modal} title="Neuer Vorgang" onClose=${onClose} wide=${true} foot=${html`
     <button class="btn ghost" onClick=${onClose}>Abbrechen</button>
     <button class="btn primary" onClick=${save} disabled=${saving || !!busy}>${saving ? "Speichere …" : "Vorgang anlegen"}</button>`}>
-    <${Dropzone} accept="application/pdf,image/*" onFiles=${onCoc} busy=${busy}
-      label=${coc ? html`<b>${coc.file.name}</b><br/><span class="small">Andere Datei hier ablegen, um sie zu ersetzen</span>` : html`<b>CoC-Papier hier ablegen</b> oder klicken (PDF, Foto)<br/><span class="small">Marke, Modell, FIN, Antrieb und Reifengrößen werden automatisch ausgelesen</span>`} />
+    <${Dropzone} accept="application/pdf,image/*" multiple=${true} onFiles=${onCoc} busy=${busy}
+      label=${unterl ? html`<b>${unterl.merged.name}</b><br/><span class="small">Andere Unterlagen hier ablegen, um sie zu ersetzen</span>` : html`<b>Unterlagen vom Händler hier ablegen</b> oder klicken<br/><span class="small">Ein PDF mit Anschreiben, Fahrzeugschein und CoC, oder mehrere Dateien/Fotos. Die CoC-Seiten werden erkannt, Fahrzeugdaten ausgelesen.</span>`} />
     ${info ? html`<div class=${"banner " + (info.ok ? "ok" : "")}>${info.text}</div>` : null}
+    ${unterl ? html`<div class="grid3">
+      <${Field} label=${"Seiten für RFZ (von " + unterl.total + ")"}><input id="f-seiten" value=${seitenSpec} onInput=${(e) => setSeitenSpec(e.target.value)} placeholder="z. B. 3-5" /><//>
+      <div class="f" style="grid-column: span 2"><span>&nbsp;</span><div class="small muted" style="padding-top:8px">${window.Coc.parseSeiten(seitenSpec, unterl.total).length >= unterl.total || !window.Coc.parseSeiten(seitenSpec, unterl.total).length ? "An RFZ geht das komplette Dokument." : "An RFZ gehen nur diese Seiten. Das komplette Dokument wird trotzdem gespeichert."}</div></div>
+    </div>` : null}
     <${StammdatenForm} f=${f} set=${setF} settings=${st.settings} />
     <${Field} label="Notiz"><textarea id="f-notiz" value=${f.notiz} onInput=${(e) => setF(Object.assign({}, f, { notiz: e.target.value }))}></textarea><//>
   <//>`;
@@ -832,6 +832,7 @@ function Detail({ id, onClose }) {
   const [confirmDel, setConfirmDel] = useState(false);
   const [zeroConfirm, setZeroConfirm] = useState(false);
   const [ask, setAsk] = useState(null); // Rückfrage vor Statussprüngen
+  const [seitenEdit, setSeitenEdit] = useState(null);
 
   useEffect(() => {
     const k = (e) => { if (e.key === "Escape" && !mailDlg) onClose(); };
@@ -894,7 +895,9 @@ function Detail({ id, onClose }) {
   // ---- Mails ----
   function openAnfrage() {
     const mail = L.mailAnfrage(f, settings, st.absender);
-    const att = f.coc ? [{ label: "CoC-Papier", filename: f.coc.name || "CoC.pdf", get: () => fileBlob(f.coc) }] : [];
+    const att = [];
+    if (f.cocAuszug) att.push({ label: `CoC (${f.cocSeiten.length === 1 ? "Seite" : "Seiten"} ${window.Coc.formatSeiten(f.cocSeiten)} von ${f.cocSeitenGesamt})`, filename: f.cocAuszug.name || "CoC.pdf", default: true, get: () => fileBlob(f.cocAuszug) });
+    if (f.coc) att.push({ label: f.cocAuszug ? "Komplette Unterlagen" : "CoC-Unterlagen", filename: f.coc.name || "CoC.pdf", default: !f.cocAuszug, get: () => fileBlob(f.coc) });
     setMailDlg({ title: "Angebotsanfrage an RFZ", mail, attachments: att,
       warning: !settings.rfzEmail ? "Noch keine RFZ-Adresse hinterlegt (Einstellungen)." : (!f.coc ? "Kein CoC-Papier hinterlegt." : null),
       doneLabel: "Als angefragt markieren",
@@ -940,19 +943,32 @@ function Detail({ id, onClose }) {
   }
 
   async function addCoc(files) {
-    setBusy("Speichere CoC …");
     try {
-      const ref = await storeFile(files[0]);
-      await set({ coc: ref }, "CoC-Papier hinterlegt");
-      setBusy("Lese CoC …");
-      const r = await readCoc(files[0], setBusy).catch(() => null);
-      if (r) {
-        const p = {};
-        for (const [k, v] of [["fin", r.fin], ["marke", r.marke], ["modell", r.modell], ["antrieb", r.antrieb], ["cocReifen", r.reifen]]) if (v && !f[k]) p[k] = v;
-        if (typeof r.elektro === "boolean" && !f.antrieb) p.elektro = r.elektro;
-        if (Object.keys(p).length) { await set(p, "Fahrzeugdaten aus CoC ergänzt"); toast("Fehlende Felder aus dem CoC ergänzt"); }
-      }
+      const a = await analyseUnterlagen(files, setBusy);
+      setBusy("Speichere Unterlagen …");
+      const u = await speichereUnterlagen(a.merged, a.cocSeiten, a.total, a.typen);
+      await set(Object.assign({}, u, datenPatch(a.daten || {}, f, true)), "CoC-Unterlagen hinterlegt (" + window.Coc.seitenUebersicht(a.typen) + ")");
+      toast(analyseText(a));
+    } catch (e) {
+      if (!e || !e.code) toast("Unterlagen konnten nicht gelesen werden: " + ((e && e.message) || e));
     } finally { setBusy(null); }
+  }
+
+  async function seitenAendern() {
+    const total = f.cocSeitenGesamt;
+    const seiten = window.Coc.parseSeiten(seitenEdit, total);
+    if (!seiten.length) { toast("Bitte Seiten angeben, z. B. 3-5"); return; }
+    setBusy("Erstelle Auszug …");
+    try {
+      let cocAuszug = null;
+      if (seiten.length < total) {
+        const bytes = new Uint8Array(await (await fileBlob(f.coc)).arrayBuffer());
+        const blob = await window.Coc.auszug(bytes, seiten);
+        cocAuszug = await storeFile(new File([blob], (f.coc.name || "CoC").replace(/\.pdf$/i, "") + "_nur_CoC.pdf", { type: "application/pdf" }), "application/pdf");
+      }
+      await set({ cocAuszug, cocSeiten: seiten }, "Seiten für RFZ: " + (cocAuszug ? window.Coc.formatSeiten(seiten) : "komplettes Dokument"));
+      setSeitenEdit(null);
+    } catch (e) { toast("Auszug konnte nicht erstellt werden: " + ((e && e.message) || e)); } finally { setBusy(null); }
   }
 
   const chosen = calced.find((o) => o.satz === f.gewaehlterSatz);
@@ -997,9 +1013,19 @@ function Detail({ id, onClose }) {
             <dt>Fahrzeug</dt><dd>${L.fahrzeugText(f)}${f.antrieb ? " · " + f.antrieb : ""}${f.kennzeichen ? " · " + f.kennzeichen : ""}</dd>
             <dt>FIN</dt><dd><${FinText} fin=${f.fin} /> ${f.fin ? html`<${CopyBtn} text=${f.fin} />` : null}</dd>
             ${f.cocReifen ? html`<dt>Reifen laut CoC</dt><dd class="mono small">${f.cocReifen}</dd>` : null}
-            <dt>CoC-Papier</dt><dd>${f.coc ? html`<span class="fileline">${fileUrl(f.coc) ? html`<a href=${fileUrl(f.coc)} target="_blank" rel="noopener">${f.coc.name}</a>` : f.coc.name}</span>` : html`<span class="faint">noch nicht hinterlegt</span>`}</dd>
+            <dt>CoC-Unterlagen</dt><dd>${f.coc ? html`<div class="fileline">${fileUrl(f.coc) ? html`<a href=${fileUrl(f.coc)} target="_blank" rel="noopener">${f.coc.name}</a>` : f.coc.name}${f.cocSeitenGesamt ? html`<span class="faint small">${f.cocSeitenGesamt} S.</span>` : null}</div>
+              ${f.cocTypen ? html`<div class="small faint">${window.Coc.seitenUebersicht(f.cocTypen)}</div>` : null}
+              ${f.cocSeitenGesamt ? html`<div class="fileline small" style="margin-top:4px">
+                <span>An RFZ: ${f.cocAuszug ? html`<a href=${fileUrl(f.cocAuszug) || "#"} target="_blank" rel="noopener">nur ${f.cocSeiten.length === 1 ? "Seite" : "Seiten"} ${window.Coc.formatSeiten(f.cocSeiten)}</a>` : "komplettes Dokument"}</span>
+                ${ro ? null : seitenEdit == null
+                  ? html`<button class="btn sm ghost" onClick=${() => setSeitenEdit(window.Coc.formatSeiten(f.cocSeiten || []))}>Seiten ändern</button>`
+                  : html`<input class="inline-num" style="width:110px;text-align:left" aria-label="Seiten für RFZ" value=${seitenEdit} onInput=${(e) => setSeitenEdit(e.target.value)} placeholder="z. B. 3-5" />
+                    <button class="btn sm primary" disabled=${!!busy} onClick=${seitenAendern}>Übernehmen</button>
+                    <button class="btn sm ghost" onClick=${() => setSeitenEdit(null)}>Abbrechen</button>`}
+              </div>` : null}`
+              : html`<span class="faint">noch nicht hinterlegt</span>`}</dd>
           </dl>
-          ${!f.coc && !ro ? html`<div style="margin-top:10px"><${Dropzone} accept="application/pdf,image/*" onFiles=${addCoc} busy=${busy} label=${html`<b>CoC nachreichen</b> (PDF oder Foto)`} /></div>` : null}
+          ${!f.coc && !ro ? html`<div style="margin-top:10px"><${Dropzone} accept="application/pdf,image/*" onFiles=${addCoc} busy=${busy} multiple=${true} label=${html`<b>CoC-Unterlagen nachreichen</b> (PDF mit Brief/Schein/CoC, oder Fotos)`} /></div>` : null}
         `}
       </section>
 
