@@ -90,19 +90,10 @@ a { color: var(--accent); }
 .banner.ok { background: var(--ok-soft); color: var(--ok); }
 
 /* Statusleiste */
-.flow { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
-.flow button { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 8px 10px; cursor: pointer; min-width: 0; }
-.flow button:hover { border-color: var(--ink-3); }
-.flow button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.flow .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.flow .l { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.flow .step { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
-@media (max-width: 1000px) { .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
 .search { flex: 1 1 240px; min-width: 0; max-width: 420px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-.chipsel { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.chipsel { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .chipsel button { border: 0; background: none; padding: 6px 10px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
 .chipsel button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
@@ -220,6 +211,29 @@ table.deliv .addr { white-space: pre-line; color: var(--ink-2); font-size: 12px;
 .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+/* Aufgaben */
+.sumline { display: flex; gap: 6px 28px; flex-wrap: wrap; margin: 2px 0 16px; align-items: baseline; }
+.sumline .big { font-size: 26px; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.tasks { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 980px) { .tasks { grid-template-columns: minmax(0, 1fr); } }
+.tcol { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.colh { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 0; font-weight: 600; }
+.tgroup { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.tgroup header { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; flex-wrap: wrap; }
+.tgroup h3 { margin: 0; font-size: 14.5px; }
+.tgroup .cnt { font-family: var(--mono); font-size: 12px; background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 1px 8px; }
+.tgroup .tg-act { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.tgroup .tg-hint { margin: 0; padding: 0 14px 8px; }
+.tgroup.go { border-color: var(--ok); box-shadow: inset 3px 0 0 var(--ok); }
+.tgroup.go .cnt { background: var(--ok-soft); color: var(--ok); }
+.tgroup.hold { box-shadow: inset 3px 0 0 var(--bad); }
+.trow { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: 13px; }
+.trow:hover { background: var(--surface-2); }
+.trow.flash { background: var(--warn-soft); }
+.trow .tname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow .tveh, .trow .tdet { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.trow .tdet { font-size: 12.5px; }
+@media (max-width: 600px) { .trow { grid-template-columns: minmax(0, 1fr) auto; } .trow .tveh { display: none; } .trow .tdet { grid-column: 1 / -1; grid-row: 2; } }
 .settings { display: flex; flex-direction: column; gap: 14px; max-width: 960px; }
 .log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
 .log li { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; }
@@ -1133,29 +1147,185 @@ function nextAction(f, settings) {
   return (L.STATUS.find((s) => s.id === f.status) || {}).next || "";
 }
 
-function Vorgaenge({ openId, setOpenId }) {
+// ---------------------------------------------------------------------
+// Aufgaben (Startseite): alles nach nächstem Schritt sortiert
+// ---------------------------------------------------------------------
+const WARTE_LIMIT = { angefragt: 3, nutzer: 4, bestellt: 10, angebote: 2, entschieden: 1, angelegt: 3, angeliefert: 3 };
+const ABLAUF_DONE = { Fahren: "Alle als geliefert markieren", Schicken: "Alle als verschickt markieren", Bleiben: "Alle ins Fahrzeug gelegt", Einlagern: "Alle als eingelagert markieren" };
+const ABLAUF_VERB = { Fahren: "Fahren zu", Schicken: "Verschicken an", Bleiben: "Ins Fahrzeug legen", Einlagern: "Einlagern bei KKD" };
+
+function empfName(f) { return ((S.settings.empfaenger || []).find((e) => e.id === f.empfaengerId) || {}).name || ""; }
+function lieferBereit(f) { return f.status === "angeliefert" && !f.hold && f.ablauf && f.baendchen && !(f.ablauf === "Schicken" && !f.upsSticker); }
+
+function AgeTag({ f }) {
+  const d = L.daysSince(f.statusAt);
+  if (d == null) return null;
+  const late = d > (WARTE_LIMIT[f.status] || 99);
+  return html`<span class=${"tag" + (late ? " warn" : "")} title="Tage in diesem Status">${d === 0 ? "heute" : d + " T"}</span>`;
+}
+
+function TaskRow({ f, detail }) {
+  const st = S;
+  return html`<div class=${"trow" + (st.flash && st.flash.has(f.id) ? " flash" : "")} role="button" tabindex="0"
+    onClick=${() => setOpenId(f.id)} onKeyDown=${(e) => { if (e.key === "Enter") setOpenId(f.id); }}>
+    <div class="tname">${L.fullName(f) || "Ohne Namen"}${f.bezug === "selbst" ? html` <span class="tag self">selbst</span>` : null}</div>
+    <div class="tveh">${L.fahrzeugText(f)}${f.gewaehlterSatz ? " · " + f.gewaehlterSatz + ". Satz" : ""}</div>
+    <div class="tdet">${detail || ""}</div>
+    <div class="tage"><${AgeTag} f=${f} /></div>
+  </div>`;
+}
+
+function TaskGroup({ title, hint, items, detail, actions, tone }) {
+  if (!items.length) return null;
+  return html`<section class=${"tgroup" + (tone ? " " + tone : "")}>
+    <header><h3>${title}</h3><span class="cnt">${items.length}</span>${actions ? html`<div class="tg-act">${actions}</div>` : null}</header>
+    ${hint ? html`<p class="small muted tg-hint">${hint}</p>` : null}
+    <div>${items.map((f) => html`<${TaskRow} key=${f.id} f=${f} detail=${detail ? detail(f) : ""} />`)}</div>
+  </section>`;
+}
+
+async function baendchenFuer(list) {
+  if (!list.length) return;
+  try {
+    const blob = window.Pdfs.baendchen(list.map((f) => ({ name: L.fullName(f), fin: f.fin || "", modell: L.fahrzeugText(f), satz: f.gewaehlterSatz })));
+    const ok = await saveFile(`Baendchen_${L.todayIso()}_${list.length}.pdf`, blob);
+    if (ok && !S.readonly) {
+      const entries = [];
+      for (const f of list) if (!f.baendchen) { const e = await updateFall(f.id, { baendchen: true }, "Bändchen erstellt", { collect: true }).catch(() => null); if (e) entries.push(e); }
+      if (entries.length) offerUndo(entries, `Bändchen für ${entries.length === 1 ? "1 Vorgang" : entries.length + " Vorgänge"} als erledigt markiert`);
+    }
+  } catch (e) { toast("Bändchen konnten nicht erstellt werden: " + (e.message || e)); }
+}
+
+async function alleAusgeliefert(list) {
+  const entries = [];
+  for (const f of list) {
+    if (f.status !== "angeliefert") continue;
+    const verb = f.ablauf === "Schicken" ? "Verschickt" : f.ablauf === "Bleiben" ? "Ins Fahrzeug gelegt" : f.ablauf === "Einlagern" ? "Eingelagert" : "Ausgeliefert";
+    const e = await updateFall(f.id, { status: "erledigt", ausgeliefertAm: L.todayIso() }, verb + (empfName(f) ? " (" + empfName(f) + ")" : ""), { collect: true }).catch(() => null);
+    if (e) entries.push(e);
+  }
+  if (entries.length) offerUndo(entries, `${entries.length === 1 ? "1 Vorgang" : entries.length + " Vorgänge"} abgeschlossen und ins Archiv`);
+}
+
+function ConfirmBtn({ label, question, onYes, disabled, cls }) {
+  const [ask, setAsk] = useState(false);
+  if (ask) return html`<span class="confirm-inline">${question}
+    <button class="btn sm primary" onClick=${(e) => { e.stopPropagation(); setAsk(false); onYes(); }}>Ja</button>
+    <button class="btn sm ghost" onClick=${(e) => { e.stopPropagation(); setAsk(false); }}>Nein</button></span>`;
+  return html`<button class=${"btn sm " + (cls || "")} disabled=${disabled} onClick=${(e) => { e.stopPropagation(); setAsk(true); }}>${label}</button>`;
+}
+
+function Aufgaben() {
   const st = useStore();
-  const [filter, setFilter] = useState(lsGet("kkd-filter") || "offen");
+  const ro = st.readonly;
+  const offen = st.faelle.filter((f) => f.status !== "erledigt");
+  const by = (pred) => offen.filter(pred).sort((a, b) => String(a.statusAt || "").localeCompare(String(b.statusAt || "")));
+  const nh = (f) => !f.hold;
+
+  const cocFehlt = by((f) => nh(f) && f.status === "angelegt" && !f.coc && f.bezug !== "selbst");
+  const anfragen = by((f) => nh(f) && f.status === "angelegt" && f.coc && f.bezug !== "selbst");
+  const angebote = by((f) => nh(f) && f.status === "angebote");
+  const bestellen = by((f) => nh(f) && f.status === "entschieden");
+  const vorbereiten = by((f) => nh(f) && f.status === "angeliefert" && !lieferBereit(f));
+  const bereit = by((f) => lieferBereit(f));
+  const wRfz = by((f) => nh(f) && f.status === "angefragt");
+  const wNutzer = by((f) => nh(f) && f.status === "nutzer");
+  const wAnl = by((f) => nh(f) && f.status === "bestellt");
+  const blockiert = by((f) => !!f.hold);
+
+  // Auslieferung nach Fahrt / Empfänger gruppieren
+  const touren = new Map();
+  for (const f of bereit) {
+    const k = f.ablauf + "|" + (f.ablauf === "Bleiben" || f.ablauf === "Einlagern" ? "" : (empfName(f) || "Empfänger offen"));
+    if (!touren.has(k)) touren.set(k, []);
+    touren.get(k).push(f);
+  }
+  const tourList = [...touren.entries()].sort((a, b) => b[1].length - a[1].length);
+
+  const todoCount = cocFehlt.length + anfragen.length + angebote.length + bestellen.length + vorbereiten.length + bereit.length;
+  const waitCount = wRfz.length + wNutzer.length + wAnl.length + blockiert.length;
+  const zz = (f) => {
+    const b = L.budgetFor(f, st.settings);
+    if (b == null) return html`<span class="tag warn">Klasse fehlt</span>`;
+    const c = L.calcOffers(f.angebote || [], b, st.settings);
+    const frei = c.filter((o) => o.zuzahlung === 0).length;
+    return frei ? `${frei} von ${c.length} Sätzen ohne Zuzahlung` : html`<span class="tag warn">kein Satz ohne Zuzahlung</span>`;
+  };
+  const fehlt = (f) => [!f.ablauf && "Ablauf", !f.baendchen && "Bändchen", f.ablauf === "Schicken" && !f.upsSticker && "UPS-Sticker"].filter(Boolean).join(", ") + " fehlt";
+
+  if (st.mode === "loading") return html`<div class="empty"><span class="spinner"></span> Lade Vorgänge …</div>`;
+
+  return html`
+    <div class="sumline">
+      <div><b class="big">${todoCount}</b> <span class="muted">Aufgaben für euch</span></div>
+      <div><b class="big">${waitCount}</b> <span class="muted">warten auf andere</span></div>
+      <div><b class="big">${st.faelle.filter((f) => f.status === "erledigt").length}</b> <span class="muted">im Archiv</span></div>
+    </div>
+    <div class="tasks">
+      <div class="tcol">
+        <h2 class="colh">Zu tun</h2>
+        ${!todoCount ? html`<div class="card empty">Gerade nichts zu tun. Neue Vorgänge legst du oben rechts an.</div>` : null}
+        <${TaskGroup} title="CoC-Papier fehlt" hint="CoC vom Händler besorgen und im Vorgang hochladen." items=${cocFehlt} detail=${(f) => f.fin ? "FIN vorhanden" : ""} />
+        <${TaskGroup} title="Angebot bei RFZ anfragen" hint="Vorgang öffnen → Anfrage-Mail erstellen." items=${anfragen} />
+        <${TaskGroup} title="Angebote prüfen & Nutzer anschreiben" hint="Zuzahlung kontrollieren, dann Mail an den Nutzer." items=${angebote} detail=${zz} />
+        <${TaskGroup} title="Bei RFZ bestellen" hint="Nutzer hat entschieden → Bestell-Mail an RFZ." items=${bestellen} detail=${(f) => f.gewaehlterSatz ? f.gewaehlterSatz + ". Satz gewählt" : ""} />
+        <${TaskGroup} title="Angeliefert: vorbereiten" hint="Bändchen dran, ggf. UPS-Sticker, Ablauf festlegen." items=${vorbereiten} detail=${fehlt}
+          actions=${vorbereiten.some((f) => !f.baendchen) ? html`<button class="btn sm" onClick=${() => baendchenFuer(vorbereiten.filter((f) => !f.baendchen))}>Bändchen für ${vorbereiten.filter((f) => !f.baendchen).length} (PDF)</button>` : null} />
+        ${tourList.map(([k, list]) => {
+          const [ablauf, empf] = k.split("|");
+          return html`<${TaskGroup} key=${k} tone="go" title=${(ABLAUF_VERB[ablauf] || ablauf) + (empf ? " " + empf : "")}
+            hint=${ablauf === "Schicken" ? "Bändchen und UPS-Sticker sind dran, bereit zum Verschicken." : "Bereit, Bändchen sind dran."}
+            items=${list} detail=${(f) => f.anlieferung ? "angeliefert " + L.deDate(f.anlieferung) : ""}
+            actions=${html`<${ConfirmBtn} cls="primary" disabled=${ro} label=${ABLAUF_DONE[ablauf] || "Alle erledigt"} question=${`${list.length === 1 ? "1 Vorgang" : list.length + " Vorgänge"} abschließen?`} onYes=${() => alleAusgeliefert(list)} />`} />`;
+        })}
+      </div>
+      <div class="tcol">
+        <h2 class="colh">Wartet auf andere</h2>
+        ${!waitCount ? html`<div class="card empty">Ihr wartet gerade auf niemanden.</div>` : null}
+        <${TaskGroup} title="Blockiert" tone="hold" items=${blockiert} detail=${(f) => f.hold} />
+        <${TaskGroup} title="Angebot von RFZ" hint=${"Ab " + WARTE_LIMIT.angefragt + " Tagen orange: bei Christin nachhaken."} items=${wRfz} />
+        <${TaskGroup} title="Entscheidung des Nutzers" hint=${"Ab " + WARTE_LIMIT.nutzer + " Tagen orange: Nutzer erinnern."} items=${wNutzer} detail=${(f) => f.email ? "" : html`<span class="tag warn">E-Mail fehlt</span>`} />
+        <${TaskGroup} title="Anlieferung" hint="Sobald die Räder da sind: Vorgang öffnen → „Heute angeliefert“." items=${wAnl} detail=${(f) => f.bestelltAm ? "bestellt " + L.deDate(f.bestelltAm) : ""} />
+      </div>
+    </div>`;
+}
+
+// ---------------------------------------------------------------------
+// Alle Vorgänge: Suche, Filter, Archiv – als Liste oder Tabelle
+// ---------------------------------------------------------------------
+function Vorgaenge({ openId }) {
+  const st = useStore();
+  const [filter, setFilter] = useState(lsGet("kkd-filter2") || "offen");
+  const [mode, setMode] = useState(lsGet("kkd-mode") || "liste");
   const [q, setQ] = useState("");
-  useEffect(() => lsSet("kkd-filter", filter), [filter]);
+  useEffect(() => lsSet("kkd-filter2", filter), [filter]);
+  useEffect(() => lsSet("kkd-mode", mode), [mode]);
 
   const counts = useMemo(() => {
     const c = {}; for (const s of L.STATUS) c[s.id] = 0;
-    let hold = 0, selbst = 0, offen = 0;
-    for (const f of st.faelle) { c[f.status] = (c[f.status] || 0) + 1; if (f.hold && f.status !== "erledigt") hold++; if (f.bezug === "selbst" && f.status !== "erledigt") selbst++; if (f.status !== "erledigt") offen++; }
-    return { c, hold, selbst, offen };
+    let hold = 0, selbst = 0, offen = 0, ausl = 0;
+    for (const f of st.faelle) {
+      c[f.status] = (c[f.status] || 0) + 1;
+      if (f.status === "erledigt") continue;
+      offen++; if (f.hold) hold++; if (f.bezug === "selbst") selbst++;
+      if (f.status === "bestellt" || f.status === "angeliefert") ausl++;
+    }
+    return { c, hold, selbst, offen, ausl };
   }, [st.faelle]);
 
   const list = useMemo(() => {
     const qq = q.trim().toLowerCase();
     let l = st.faelle.filter((f) => {
       if (filter === "offen" && f.status === "erledigt") return false;
+      if (filter === "vorlauf" && L.STATUS_IDX[f.status] >= L.STATUS_IDX.bestellt) return false;
+      if (filter === "auslieferung" && !(f.status === "bestellt" || f.status === "angeliefert")) return false;
       if (filter === "archiv" && f.status !== "erledigt") return false;
       if (filter === "hold" && !(f.hold && f.status !== "erledigt")) return false;
       if (filter === "selbst" && !(f.bezug === "selbst" && f.status !== "erledigt")) return false;
       if (L.STATUS_IDX[filter] != null && f.status !== filter) return false;
       if (qq) {
-        const hay = [f.vorname, f.nachname, f.fin, f.marke, f.modell, f.kennzeichen, f.email, f.kommentar].join(" ").toLowerCase();
+        const hay = [f.vorname, f.nachname, f.fin, f.marke, f.modell, f.kennzeichen, f.email, f.kommentar, empfName(f)].join(" ").toLowerCase();
         if (!hay.includes(qq)) return false;
       }
       return true;
@@ -1165,21 +1335,25 @@ function Vorgaenge({ openId, setOpenId }) {
     return l;
   }, [st.faelle, filter, q]);
 
+  const chips = [["offen", "Offen", counts.offen], ["vorlauf", "Vorlauf", counts.offen - counts.ausl], ["auslieferung", "Auslieferung", counts.ausl], ["hold", "Blockiert", counts.hold], ["selbst", "Selbst bestellt", counts.selbst], ["archiv", "Archiv", counts.c.erledigt || 0], ["alle", "Alle", st.faelle.length]];
+
   return html`
-    <div class="flow" role="group" aria-label="Status-Filter">
-      ${L.STATUS.map((s, i) => html`<button key=${s.id} aria-pressed=${filter === s.id} onClick=${() => setFilter(filter === s.id ? "offen" : s.id)}>
-        <div class="step">${String(i + 1).padStart(2, "0")}</div><div class="n">${counts.c[s.id] || 0}</div><div class="l">${s.label}</div></button>`)}
-    </div>
     <div class="toolbar">
-      <input class="search" id="search" type="search" placeholder="Suchen: Name, FIN, Modell, Kennzeichen …" value=${q} onInput=${(e) => setQ(e.target.value)} />
-      <div class="chipsel" role="group" aria-label="Ansicht">
-        <button aria-pressed=${filter === "offen"} onClick=${() => setFilter("offen")}>Offen ${counts.offen}</button>
-        <button aria-pressed=${filter === "hold"} onClick=${() => setFilter("hold")}>Wartet ${counts.hold}</button>
-        <button aria-pressed=${filter === "selbst"} onClick=${() => setFilter("selbst")}>Selbst bestellt ${counts.selbst}</button>
-        <button aria-pressed=${filter === "archiv"} onClick=${() => setFilter("archiv")}>Archiv ${counts.c.erledigt || 0}</button>
-        <button aria-pressed=${filter === "alle"} onClick=${() => setFilter("alle")}>Alle ${st.faelle.length}</button>
+      <input class="search" id="search" type="search" placeholder="Suchen: Name, FIN, Modell, Kennzeichen, Empfänger …" value=${q} onInput=${(e) => setQ(e.target.value)} />
+      <select id="status-filter" aria-label="Status" value=${L.STATUS_IDX[filter] != null ? filter : ""} onChange=${(e) => setFilter(e.target.value || "offen")} style="padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface)">
+        <option value="">Status: alle</option>${L.STATUS.map((s) => html`<option value=${s.id}>${s.label} (${counts.c[s.id] || 0})</option>`)}
+      </select>
+      <div class="chipsel" role="group" aria-label="Darstellung" style="margin-left:auto">
+        <button aria-pressed=${mode === "liste"} onClick=${() => setMode("liste")}>Liste</button>
+        <button aria-pressed=${mode === "tabelle"} onClick=${() => setMode("tabelle")}>Tabelle (wie Excel)</button>
       </div>
     </div>
+    <div class="toolbar">
+      <div class="chipsel" role="group" aria-label="Filter">
+        ${chips.map(([id, lab, n]) => html`<button aria-pressed=${filter === id} onClick=${() => setFilter(id)}>${lab} ${n}</button>`)}
+      </div>
+    </div>
+    ${mode === "tabelle" ? html`<${Tabelle} rows=${list} />` : html`
     <div class="list">
       <div class="row row-head"><div>Nutzer</div><div class="veh">Fahrzeug</div><div class="bud">Budget</div><div>Status</div><div class="next">${filter === "archiv" ? "Kommentar" : "Nächster Schritt"}</div><div class="age">${filter === "archiv" ? "Anlief." : "Tage"}</div></div>
       ${list.length ? list.map((f) => {
@@ -1192,32 +1366,25 @@ function Vorgaenge({ openId, setOpenId }) {
           <div class="veh"><div>${L.fahrzeugText(f)}</div><div class="small faint">${f.fin ? html`<${FinText} fin=${f.fin} />` : (f.kennzeichen || "")}</div></div>
           <div class="bud num small">${b != null ? L.euro(b) : html`<span class="faint">–</span>`}</div>
           <div><${StatusPill} status=${f.status} /></div>
-          <div class="next small">${f.status === "erledigt" ? html`<span class="faint">${f.kommentar || ((st.settings.empfaenger.find((e) => e.id === f.empfaengerId) || {}).name || "")}</span>` : f.hold ? html`<span class="tag hold">${nextAction(f, st.settings)}</span>` : nextAction(f, st.settings)}</div>
+          <div class="next small">${f.status === "erledigt" ? html`<span class="faint">${f.kommentar || empfName(f)}</span>` : f.hold ? html`<span class="tag hold">${nextAction(f, st.settings)}</span>` : nextAction(f, st.settings)}</div>
           <div class="age">${f.status === "erledigt" ? (f.anlieferung ? L.deDate(f.anlieferung).slice(0, 6) : "") : d != null ? d + " T" : ""}</div>
         </div>`;
       }) : html`<div class="empty">${st.mode === "loading" ? html`<span class="spinner"></span> Lade Vorgänge …` : st.faelle.length ? "Keine Vorgänge für diesen Filter." : html`Noch keine Vorgänge. Leg den ersten über <b>Neuer Vorgang</b> an und zieh das CoC-Papier hinein.`}</div>`}
-    </div>`;
+    </div>`}`;
 }
 
-// =====================================================================
-// Auslieferung (wie die Excel-Liste)
-// =====================================================================
-function Auslieferung({ setOpenId }) {
+// ---------------------------------------------------------------------
+// Tabelle wie die Excel-Liste (für die gefilterten Vorgänge)
+// ---------------------------------------------------------------------
+function Tabelle({ rows }) {
   const st = useStore();
-  const [scope, setScope] = useState("offen");
   const [group, setGroup] = useState(lsGet("kkd-group") === "1");
   const [sel, setSel] = useState({});
   const [confirmId, setConfirmId] = useState(null);
+  const [askDone, setAskDone] = useState(false);
   useEffect(() => lsSet("kkd-group", group ? "1" : "0"), [group]);
   const ro = st.readonly;
 
-  const rows = useMemo(() => {
-    let l = st.faelle.filter((f) => scope === "alle" ? L.STATUS_IDX[f.status] >= L.STATUS_IDX.bestellt : (f.status === "bestellt" || f.status === "angeliefert"));
-    l.sort((a, b) => String(a.anlieferung || "9999").localeCompare(String(b.anlieferung || "9999")) || L.fullName(a).localeCompare(L.fullName(b)));
-    return l;
-  }, [st.faelle, scope]);
-
-  const empfName = (f) => ((st.settings.empfaenger || []).find((e) => e.id === f.empfaengerId) || {}).name || "";
   const grouped = useMemo(() => {
     if (!group) return [["", rows]];
     const m = new Map();
@@ -1227,26 +1394,6 @@ function Auslieferung({ setOpenId }) {
 
   const selected = rows.filter((f) => sel[f.id]);
   const allSel = rows.length && selected.length === rows.length;
-
-  async function bulkBaendchen() {
-    const list = selected.length ? selected : rows.filter((f) => f.status === "angeliefert" && !f.baendchen);
-    if (!list.length) { toast("Keine Vorgänge ausgewählt."); return; }
-    try {
-      const blob = window.Pdfs.baendchen(list.map((f) => ({ name: L.fullName(f), fin: f.fin || "", modell: L.fahrzeugText(f), satz: f.gewaehlterSatz })));
-      const ok = await saveFile(`Baendchen_${L.todayIso()}_${list.length}.pdf`, blob);
-      if (ok) { for (const f of list) if (!f.baendchen && !ro) await updateFall(f.id, { baendchen: true }, "Bändchen erstellt").catch(() => {}); }
-    } catch (e) { toast("Bändchen konnten nicht erstellt werden: " + (e.message || e)); }
-  }
-
-  async function bulkDone() {
-    const entries = [];
-    for (const f of selected) {
-      if (f.status === "angeliefert") { const e = await updateFall(f.id, { status: "erledigt", ausgeliefertAm: L.todayIso() }, "Ausgeliefert (Sammelaktion)", { collect: true }).catch(() => null); if (e) entries.push(e); }
-    }
-    setSel({});
-    if (entries.length) offerUndo(entries, `${entries.length} Vorgänge als ausgeliefert markiert`);
-    else toast("Nur angelieferte Vorgänge können als ausgeliefert markiert werden.");
-  }
 
   async function exportCsv() {
     const head = ["Status", "Name", "Satz", "FIN", "Modell", "Ablauf", "Empfänger", "Adresse", "Anlieferung", "UPS Sticker", "Bändchen", "Bestellt am", "Ausgeliefert am", "Kommentar"];
@@ -1260,14 +1407,14 @@ function Auslieferung({ setOpenId }) {
 
   return html`
     <div class="toolbar">
-      <div class="chipsel" role="group" aria-label="Umfang">
-        <button aria-pressed=${scope === "offen"} onClick=${() => setScope("offen")}>Bestellt & angeliefert</button>
-        <button aria-pressed=${scope === "alle"} onClick=${() => setScope("alle")}>inkl. Archiv</button>
-      </div>
       <label class="check small"><input type="checkbox" checked=${group} onChange=${(e) => setGroup(e.target.checked)} /> nach Ablauf & Empfänger gruppieren</label>
-      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn" onClick=${bulkBaendchen}>${selected.length ? `Bändchen für ${selected.length} (PDF)` : "Bändchen für alle offenen (PDF)"}</button>
-        <button class="btn" disabled=${ro || !selected.length} onClick=${bulkDone}>Auswahl ausgeliefert</button>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        ${selected.length ? html`<span class="small muted">${selected.length} ausgewählt</span>` : null}
+        <button class="btn" disabled=${!selected.length} onClick=${() => baendchenFuer(selected)}>Bändchen (PDF)</button>
+        ${askDone ? html`<span class="confirm-inline">${selected.length} abschließen?
+            <button class="btn sm primary" onClick=${async () => { setAskDone(false); await alleAusgeliefert(selected); setSel({}); }}>Ja</button>
+            <button class="btn sm ghost" onClick=${() => setAskDone(false)}>Nein</button></span>`
+          : html`<button class="btn" disabled=${ro || !selected.some((f) => f.status === "angeliefert")} onClick=${() => setAskDone(true)}>Als ausgeliefert markieren</button>`}
         <button class="btn ghost" onClick=${exportCsv}>Als CSV (Excel)</button>
       </div>
     </div>
@@ -1288,7 +1435,7 @@ function Auslieferung({ setOpenId }) {
               <td>${L.fahrzeugText(f)}<div class="small faint">${f.fin ? html`<${FinText} fin=${f.fin} />` : (f.kennzeichen || "")}</div></td>
               <td>${f.ablauf || html`<span class="faint">–</span>`}</td>
               <td><div>${empfName(f) || html`<span class="faint">–</span>`}</div><div class="addr">${f.adresse || ""}</div></td>
-              <td class="num">${f.anlieferung ? L.deDate(f.anlieferung) : confirmId === f.id
+              <td class="num">${f.anlieferung ? L.deDate(f.anlieferung) : f.status !== "bestellt" ? html`<span class="faint">–</span>` : confirmId === f.id
                 ? html`<span class="confirm-inline">Heute angeliefert?
                     <button class="btn sm primary" onClick=${() => { setConfirmId(null); updateFall(f.id, { anlieferung: L.todayIso(), status: "angeliefert" }, "Heute angeliefert").catch(() => {}); }}>Ja</button>
                     <button class="btn sm ghost" onClick=${() => setConfirmId(null)}>Nein</button></span>`
@@ -1297,7 +1444,7 @@ function Auslieferung({ setOpenId }) {
               <td class="c">${f.ablauf === "Schicken" ? html`<input type="checkbox" aria-label="UPS-Sticker" checked=${!!f.upsSticker} disabled=${ro} onChange=${(e) => updateFall(f.id, { upsSticker: e.target.checked }).catch(() => {})} />` : html`<span class="faint">–</span>`}</td>
               <td class="small" style="max-width:260px">${f.kommentar || ""}</td>
             </tr>`)}
-          `) : html`<tr><td colspan="11" class="empty">Nichts in der Auslieferung. Vorgänge erscheinen hier, sobald sie bei RFZ bestellt sind.</td></tr>`}
+          `) : html`<tr><td colspan="11" class="empty">Keine Vorgänge für diesen Filter.</td></tr>`}
         </tbody>
       </table>
     </div>`;
@@ -1410,8 +1557,8 @@ function PdfPreview({ title, blob, onClose }) {
 // =====================================================================
 // App
 // =====================================================================
-const VIEWS = [["vorgaenge", "Vorgänge"], ["auslieferung", "Auslieferung"], ["einstellungen", "Einstellungen"]];
-function viewFromHash() { const h = (location.hash || "").replace("#", ""); return VIEWS.some((v) => v[0] === h) ? h : "vorgaenge"; }
+const VIEWS = [["aufgaben", "Aufgaben"], ["vorgaenge", "Alle Vorgänge"], ["einstellungen", "Einstellungen"]];
+function viewFromHash() { const h = (location.hash || "").replace("#", ""); return VIEWS.some((v) => v[0] === h) ? h : "aufgaben"; }
 
 function App() {
   const st = useStore();
@@ -1436,8 +1583,8 @@ function App() {
         <button class="btn sm" onClick=${() => { startDemo(st.demoReason, true); setOpenId(null); toast("Beispieldaten zurückgesetzt"); }}>Beispieldaten zurücksetzen</button></div>` : null}
       ${st.mode === "db" && st.loaded && !st.faelle.length && st.canEdit === false ? html`<div class="banner" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">Keine Vorgänge sichtbar. Vermutlich hast du keinen Zugriff auf die gemeinsamen Daten.</span><button class="btn sm" onClick=${() => startDemo("noaccess")}>Testmodus mit Beispieldaten</button></div>` : null}
       ${st.loadIssue ? html`<div class="banner bad">${st.loadIssue}</div>` : null}
-      ${view === "vorgaenge" ? html`<${Vorgaenge} openId=${openId} setOpenId=${setOpenId} />` : null}
-      ${view === "auslieferung" ? html`<${Auslieferung} setOpenId=${setOpenId} />` : null}
+      ${view === "aufgaben" ? html`<${Aufgaben} />` : null}
+      ${view === "vorgaenge" ? html`<${Vorgaenge} openId=${openId} />` : null}
       ${view === "einstellungen" ? html`<${Einstellungen} />` : null}
     </main>
     ${openId ? html`<${Detail} id=${openId} onClose=${() => setOpenId(null)} />` : null}
