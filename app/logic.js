@@ -30,7 +30,7 @@
       { id: "1", label: "1 – Grade 15–18", budget: 2400, budgetElektro: 2400 },
     ],
     rfzEmail: "",
-    rfzAnrede: "Frau Glöckner",
+    rfzAnrede: "Christin",
     absender: ["Isaias Tsarnos", "Ioannis Tselios"],
     anhangNutzer: "uebersicht", // "uebersicht" (App-PDF ohne Preise) | "op" (RFZ-PDF ohne Preise)
     lieferadresse: "KKD GmbH, Abt. Großkunden, Hafenstr. 280, 45354 Essen",
@@ -53,13 +53,13 @@
     vorlagen: {
       anfrageBetreff: "Angebotsanfrage Winterkompletträder – {name} – {fin}",
       anfrageText:
-        "Hallo {rfz_anrede},\n\nanbei die CoC-Papiere für folgendes Fahrzeug:\n\nNutzer: {name}\nFahrzeug: {fahrzeug}\nFIN: {fin}\n{coc_reifen}\nBitte senden Sie uns 2–3 Angebote für Winterkompletträder, jeweils mit und ohne Preise.\n\nVielen Dank\n\nMit freundlichen Grüßen\n{absender}",
+        "Hallo {rfz_anrede},\n\nanbei die CoC-Papiere für folgendes Fahrzeug:\n\nNutzer: {name}\nFahrzeug: {fahrzeug}\nFIN: {fin}\n{coc_reifen}\nKannst du uns bitte 2–3 Angebote für Winterkompletträder schicken, jeweils mit und ohne Preise?\n\nVielen Dank\n\nViele Grüße\n{absender}",
       nutzerBetreff: "Angebote Winterräder – {fahrzeug}",
       nutzerText:
         "{anrede},\n\nanbei erhalten Sie die Angebote für die Winterräder.\n\nBei Ihrem Budget von {budget} werden für die jeweiligen Sätze folgende Zuzahlungen erforderlich sein:\n\n{zuzahlungen}\n\nDetails zu den Reifen finden Sie in der angefügten Datei.\n\nBitte teilen Sie mir mit, für welchen Satz Sie sich entscheiden, damit ich die Bestellung entsprechend veranlassen kann.\n\nVielen Dank\n\nMit freundlichen Grüßen\n{absender}",
       bestellBetreff: "Bestellung Winterkompletträder – {name} – {satz}. Satz (Beleg-Nr. {beleg})",
       bestellText:
-        "Hallo {rfz_anrede},\n\nfür {name} ({fahrzeug}, FIN {fin}) bestellen wir den {satz}. Satz aus Ihrem Angebot vom {angebot_datum} (Beleg-Nr. {beleg}):\n\n{satz_details}\n\nLieferung bitte an: {lieferadresse}\n\nVielen Dank\n\nMit freundlichen Grüßen\n{absender}",
+        "Hallo {rfz_anrede},\n\nfür {name} ({fahrzeug}, FIN {fin}) bestellen wir bitte den {satz}. Satz aus deinem Angebot vom {angebot_datum} (Beleg-Nr. {beleg}):\n\n{satz_details}\n\nLieferung bitte an: {lieferadresse}\n\nVielen Dank\n\nViele Grüße\n{absender}",
     },
   };
 

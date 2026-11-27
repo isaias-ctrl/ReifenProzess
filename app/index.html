@@ -211,7 +211,12 @@ table.deliv .addr { white-space: pre-line; color: var(--ink-2); font-size: 12px;
 .deliv-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
 .group-h td { background: var(--accent-soft) !important; color: var(--accent); font-weight: 600; }
 
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; z-index: 80; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+.toast-act { display: inline-flex; gap: 6px; margin-left: 12px; }
+.toast-act button { border: 1px solid currentColor; background: none; color: inherit; border-radius: 5px; padding: 3px 9px; cursor: pointer; font-weight: 600; }
+.row.flash, tr.flash td { background: var(--warn-soft) !important; transition: background .6s; }
+.confirm-inline { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; font-size: 12px; }
+.pdfprev canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.toast { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; z-index: 80; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
 .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
@@ -229,6 +234,7 @@ h1.page { font-size: 20px; margin: 4px 0 12px; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="demo.js"></script>
 <script src="parser.js"></script>
 <script src="logic.js"></script>
 <script src="pdfs.js"></script>
@@ -271,10 +277,33 @@ function mergeSettings(stored) {
 }
 
 let toastTimer = null;
-function toast(msg) {
-  S.toast = msg; emit();
+function toast(msg, opts) {
+  S.toast = Object.assign({ msg }, opts || {}); emit();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { S.toast = null; emit(); }, 3600);
+  toastTimer = setTimeout(() => { S.toast = null; emit(); }, opts && opts.undo ? 12000 : 3600);
+}
+let flashTimer = null;
+function flash(ids) {
+  S.flash = new Set(ids); emit();
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { S.flash = null; emit(); }, 6000);
+}
+function setOpenId(id) { S.openId = id; emit(); }
+
+// Rückgängig: merkt sich die alten Werte der geänderten Felder
+const UNDO_KEYS = ["status", "anlieferung", "ausgeliefertAm", "bestelltAm", "gewaehlterSatz", "baendchen", "upsSticker", "anNutzerAm", "angefragtAm", "empfaengerId", "ablauf", "adresse", "hold", "angebote"];
+function offerUndo(entries, label) {
+  if (!entries.length) return;
+  flash(entries.map((e) => e.id));
+  toast(label, {
+    undo: async () => {
+      S.toast = null; emit();
+      for (const e of entries) await updateFall(e.id, e.prev, "Rückgängig: " + e.text, { undo: false }).catch(() => {});
+      flash(entries.map((e) => e.id));
+      toast("Rückgängig gemacht");
+    },
+    show: entries.length === 1 ? entries[0].id : null,
+  });
 }
 
 async function init() {
@@ -285,8 +314,6 @@ async function init() {
   Object.assign(S, { db, assets, sample, downloads, user });
   if (user) {
     try {
-      const canWrite = await user.can("data.write");
-      if (canWrite === false) S.readonly = true;
       if (!S.absender) {
         const me = await user.me();
         const first = (me.name || "").split(" ")[0].toLowerCase();
@@ -295,12 +322,11 @@ async function init() {
       }
     } catch (e) { /* optional */ }
   }
-  if (!db) {
+  let canWrite = null;
+  if (user) { try { canWrite = await user.can("data.write"); S.canEdit = await user.canEdit(); } catch (e) { /* egal */ } }
+  if (!db || canWrite === false) {
     clearTimeout(timer);
-    S.mode = "local";
-    try { const raw = lsGet("kkd-local"); if (raw) { const d = JSON.parse(raw); S.faelle = d.faelle || []; S.settings = mergeSettings(d.settings); } } catch (e) { /* leer */ }
-    if (!S.absender) S.absender = S.settings.absender[0] || "";
-    emit();
+    startDemo(!db ? "anon" : "noaccess");
     return;
   }
   S.mode = "db";
@@ -318,7 +344,19 @@ async function init() {
   emit();
 }
 
-function persistLocal() { lsSet("kkd-local", JSON.stringify({ faelle: S.faelle, settings: S.settings })); }
+function persistLocal() { lsSet("kkd-demo", JSON.stringify({ faelle: S.faelle, settings: S.settings })); }
+
+// Testmodus: erfundene Beispieldaten, nur in diesem Browser
+function startDemo(reason, reset) {
+  S.mode = "local"; S.demoReason = reason || "anon"; S.readonly = false; S.loadIssue = null;
+  let d = null;
+  if (!reset) { try { const raw = lsGet("kkd-demo"); if (raw) d = JSON.parse(raw); } catch (e) { /* leer */ } }
+  S.faelle = d && d.faelle ? d.faelle : clone(window.KKD_DEMO || []);
+  S.settings = mergeSettings(d && d.settings);
+  if (!S.absender) S.absender = S.settings.absender[0] || "";
+  persistLocal();
+  emit();
+}
 
 const queues = {};
 function enqueue(key, fn) {
@@ -334,10 +372,19 @@ function writeError(e) {
   return "Speichern fehlgeschlagen" + (code ? " (" + code + ")" : "") + ". Bitte erneut versuchen.";
 }
 
-async function updateFall(id, patch, logText) {
+async function updateFall(id, patch, logText, opts) {
   const f = S.faelle.find((x) => x.id === id);
+  const wantUndo = !(opts && opts.undo === false) && f && Object.keys(patch).some((k) => UNDO_KEYS.includes(k) && JSON.stringify(patch[k]) !== JSON.stringify(f[k] == null ? null : f[k]));
+  let undoEntry = null;
+  if (f && (wantUndo || (opts && opts.collect))) {
+    const prev = {};
+    for (const k of Object.keys(patch)) prev[k] = f[k] == null ? null : clone(f[k]);
+    if ("status" in patch) prev.statusAt = f.statusAt || null;
+    const st = patch.status && patch.status !== f.status ? " → " + ((L.STATUS.find((x) => x.id === patch.status) || {}).label || patch.status) : "";
+    undoEntry = { id, prev, text: logText || "Änderung", label: L.fullName(f) + (st || ": " + (logText || "geändert")) };
+  }
   patch = Object.assign({}, patch, { updatedAt: nowIso() });
-  if (patch.status && f && patch.status !== f.status) patch.statusAt = nowIso();
+  if (patch.status && f && patch.status !== f.status && !("statusAt" in patch)) patch.statusAt = nowIso();
   if (logText) patch.log = ((f && f.log) || []).concat([{ at: nowIso(), by: S.absender || "", text: logText }]).slice(-80);
   if (S.mode === "db") {
     try { await enqueue(id, () => S.db.collection("faelle").doc(id).update(patch)); }
@@ -345,6 +392,8 @@ async function updateFall(id, patch, logText) {
   } else {
     S.faelle = S.faelle.map((x) => (x.id === id ? Object.assign({}, x, patch) : x)); persistLocal(); emit();
   }
+  if (undoEntry && !(opts && opts.collect)) offerUndo([undoEntry], undoEntry.label);
+  return undoEntry;
 }
 
 async function createFall(data) {
@@ -416,6 +465,12 @@ async function saveFile(filename, data) {
       toast("Speichern nicht möglich (" + (e && e.code ? e.code : "Fehler") + ")");
       return false;
     }
+  }
+  if (window.claude) {
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    if (/pdf$/i.test(filename)) { S.preview = { title: filename, blob }; emit(); return true; }
+    toast("Dateien speichern geht nur angemeldet in claude.ai. Im Testmodus bitte „Text kopieren“ nutzen.");
+    return false;
   }
   try {
     const blob = data instanceof Blob ? data : new Blob([data]);
@@ -762,6 +817,7 @@ function Detail({ id, onClose }) {
   const [warn, setWarn] = useState([]);
   const [confirmDel, setConfirmDel] = useState(false);
   const [zeroConfirm, setZeroConfirm] = useState(false);
+  const [ask, setAsk] = useState(null); // Rückfrage vor Statussprüngen
 
   useEffect(() => {
     const k = (e) => { if (e.key === "Escape" && !mailDlg) onClose(); };
@@ -1016,14 +1072,21 @@ function Detail({ id, onClose }) {
           <${Field} label="Adresse" full=${true}><textarea id="d-addr" style="min-height:54px" value=${f.adresse || ""} disabled=${ro} onChange=${(e) => set({ adresse: e.target.value })}></textarea><//>
         </div>
         <div class="actions">
-          ${!f.anlieferung ? html`<button class=${"btn" + (f.status === "bestellt" ? " primary" : "")} disabled=${ro} onClick=${() => set({ anlieferung: L.todayIso(), status: sIdx < L.STATUS_IDX.angeliefert ? "angeliefert" : f.status }, "Heute angeliefert")}>Heute angeliefert</button>` : null}
+          ${!f.anlieferung ? (ask === "anl"
+            ? html`<span class="confirm-inline" style="font-size:13px">Wirklich heute angeliefert?
+                <button class="btn sm primary" onClick=${() => { setAsk(null); set({ anlieferung: L.todayIso(), status: sIdx < L.STATUS_IDX.angeliefert ? "angeliefert" : f.status }, "Heute angeliefert"); }}>Ja</button>
+                <button class="btn sm ghost" onClick=${() => setAsk(null)}>Nein</button></span>`
+            : html`<button class=${"btn" + (f.status === "bestellt" ? " primary" : "")} disabled=${ro} onClick=${() => setAsk("anl")}>Heute angeliefert</button>`) : null}
           <button class=${"btn" + (f.status === "angeliefert" && !f.baendchen ? " primary" : "")} onClick=${makeBaendchen}>Bändchen (PDF)</button>
           <label class="check"><input type="checkbox" checked=${!!f.baendchen} disabled=${ro} onChange=${(e) => set({ baendchen: e.target.checked })} /> Bändchen dran</label>
           ${f.ablauf === "Schicken" ? html`<label class="check"><input type="checkbox" checked=${!!f.upsSticker} disabled=${ro} onChange=${(e) => set({ upsSticker: e.target.checked }, e.target.checked ? "UPS-Sticker da" : null)} /> UPS-Sticker</label>` : null}
         </div>
         <div class="actions">
-          ${f.status !== "erledigt" ? html`<button class=${"btn" + (f.status === "angeliefert" ? " primary" : "")} disabled=${ro || !f.anlieferung}
-            onClick=${() => set({ status: "erledigt", ausgeliefertAm: L.todayIso() }, `${f.ablauf === "Schicken" ? "Verschickt" : f.ablauf === "Bleiben" ? "Ins Fahrzeug gelegt" : f.ablauf === "Einlagern" ? "Eingelagert" : "Ausgeliefert"}${empf ? " (" + empf.name + ")" : ""}`)}>
+          ${f.status !== "erledigt" && ask === "done" ? html`<span class="confirm-inline" style="font-size:13px">Abschließen und ins Archiv?
+              <button class="btn sm primary" onClick=${() => { setAsk(null); set({ status: "erledigt", ausgeliefertAm: L.todayIso() }, `${f.ablauf === "Schicken" ? "Verschickt" : f.ablauf === "Bleiben" ? "Ins Fahrzeug gelegt" : f.ablauf === "Einlagern" ? "Eingelagert" : "Ausgeliefert"}${empf ? " (" + empf.name + ")" : ""}`); }}>Ja</button>
+              <button class="btn sm ghost" onClick=${() => setAsk(null)}>Nein</button></span>`
+          : f.status !== "erledigt" ? html`<button class=${"btn" + (f.status === "angeliefert" ? " primary" : "")} disabled=${ro || !f.anlieferung}
+            onClick=${() => setAsk("done")}>
             ${f.ablauf === "Schicken" ? "Als verschickt markieren" : f.ablauf === "Bleiben" ? "Ins Fahrzeug gelegt" : f.ablauf === "Einlagern" ? "Als eingelagert markieren" : "Als ausgeliefert markieren"}</button>`
             : html`<span class="tag ok">erledigt ${L.deDate(f.ausgeliefertAm)}</span>`}
         </div>
@@ -1087,6 +1150,7 @@ function Vorgaenge({ openId, setOpenId }) {
     const qq = q.trim().toLowerCase();
     let l = st.faelle.filter((f) => {
       if (filter === "offen" && f.status === "erledigt") return false;
+      if (filter === "archiv" && f.status !== "erledigt") return false;
       if (filter === "hold" && !(f.hold && f.status !== "erledigt")) return false;
       if (filter === "selbst" && !(f.bezug === "selbst" && f.status !== "erledigt")) return false;
       if (L.STATUS_IDX[filter] != null && f.status !== filter) return false;
@@ -1096,7 +1160,8 @@ function Vorgaenge({ openId, setOpenId }) {
       }
       return true;
     });
-    l.sort((a, b) => (L.STATUS_IDX[a.status] - L.STATUS_IDX[b.status]) || String(a.statusAt || "").localeCompare(String(b.statusAt || "")));
+    if (filter === "archiv" || filter === "erledigt") l.sort((a, b) => String(b.anlieferung || b.statusAt || "").localeCompare(String(a.anlieferung || a.statusAt || "")));
+    else l.sort((a, b) => (L.STATUS_IDX[a.status] - L.STATUS_IDX[b.status]) || String(a.statusAt || "").localeCompare(String(b.statusAt || "")));
     return l;
   }, [st.faelle, filter, q]);
 
@@ -1111,23 +1176,24 @@ function Vorgaenge({ openId, setOpenId }) {
         <button aria-pressed=${filter === "offen"} onClick=${() => setFilter("offen")}>Offen ${counts.offen}</button>
         <button aria-pressed=${filter === "hold"} onClick=${() => setFilter("hold")}>Wartet ${counts.hold}</button>
         <button aria-pressed=${filter === "selbst"} onClick=${() => setFilter("selbst")}>Selbst bestellt ${counts.selbst}</button>
+        <button aria-pressed=${filter === "archiv"} onClick=${() => setFilter("archiv")}>Archiv ${counts.c.erledigt || 0}</button>
         <button aria-pressed=${filter === "alle"} onClick=${() => setFilter("alle")}>Alle ${st.faelle.length}</button>
       </div>
     </div>
     <div class="list">
-      <div class="row row-head"><div>Nutzer</div><div class="veh">Fahrzeug</div><div class="bud">Budget</div><div>Status</div><div class="next">Nächster Schritt</div><div class="age">Tage</div></div>
+      <div class="row row-head"><div>Nutzer</div><div class="veh">Fahrzeug</div><div class="bud">Budget</div><div>Status</div><div class="next">${filter === "archiv" ? "Kommentar" : "Nächster Schritt"}</div><div class="age">${filter === "archiv" ? "Anlief." : "Tage"}</div></div>
       ${list.length ? list.map((f) => {
         const b = L.budgetFor(f, st.settings);
         const d = L.daysSince(f.statusAt);
-        return html`<div class=${"row" + (openId === f.id ? " sel" : "")} key=${f.id} role="button" tabindex="0"
+        return html`<div class=${"row" + (openId === f.id ? " sel" : "") + (st.flash && st.flash.has(f.id) ? " flash" : "")} key=${f.id} role="button" tabindex="0"
           onClick=${() => setOpenId(f.id)} onKeyDown=${(e) => { if (e.key === "Enter") setOpenId(f.id); }}>
           <div style="min-width:0"><div class="name">${L.fullName(f) || "Ohne Namen"}</div>
             <div class="small faint">${f.gewaehlterSatz ? f.gewaehlterSatz + ". Satz" : ""}${f.bezug === "selbst" ? html` <span class="tag self">selbst</span>` : null}</div></div>
           <div class="veh"><div>${L.fahrzeugText(f)}</div><div class="small faint">${f.fin ? html`<${FinText} fin=${f.fin} />` : (f.kennzeichen || "")}</div></div>
           <div class="bud num small">${b != null ? L.euro(b) : html`<span class="faint">–</span>`}</div>
           <div><${StatusPill} status=${f.status} /></div>
-          <div class="next small">${f.hold ? html`<span class="tag hold">${nextAction(f, st.settings)}</span>` : nextAction(f, st.settings)}</div>
-          <div class="age">${d != null && f.status !== "erledigt" ? d + " T" : ""}</div>
+          <div class="next small">${f.status === "erledigt" ? html`<span class="faint">${f.kommentar || ((st.settings.empfaenger.find((e) => e.id === f.empfaengerId) || {}).name || "")}</span>` : f.hold ? html`<span class="tag hold">${nextAction(f, st.settings)}</span>` : nextAction(f, st.settings)}</div>
+          <div class="age">${f.status === "erledigt" ? (f.anlieferung ? L.deDate(f.anlieferung).slice(0, 6) : "") : d != null ? d + " T" : ""}</div>
         </div>`;
       }) : html`<div class="empty">${st.mode === "loading" ? html`<span class="spinner"></span> Lade Vorgänge …` : st.faelle.length ? "Keine Vorgänge für diesen Filter." : html`Noch keine Vorgänge. Leg den ersten über <b>Neuer Vorgang</b> an und zieh das CoC-Papier hinein.`}</div>`}
     </div>`;
@@ -1141,6 +1207,7 @@ function Auslieferung({ setOpenId }) {
   const [scope, setScope] = useState("offen");
   const [group, setGroup] = useState(lsGet("kkd-group") === "1");
   const [sel, setSel] = useState({});
+  const [confirmId, setConfirmId] = useState(null);
   useEffect(() => lsSet("kkd-group", group ? "1" : "0"), [group]);
   const ro = st.readonly;
 
@@ -1172,10 +1239,13 @@ function Auslieferung({ setOpenId }) {
   }
 
   async function bulkDone() {
+    const entries = [];
     for (const f of selected) {
-      if (f.status === "angeliefert") await updateFall(f.id, { status: "erledigt", ausgeliefertAm: L.todayIso() }, "Ausgeliefert (Sammelaktion)").catch(() => {});
+      if (f.status === "angeliefert") { const e = await updateFall(f.id, { status: "erledigt", ausgeliefertAm: L.todayIso() }, "Ausgeliefert (Sammelaktion)", { collect: true }).catch(() => null); if (e) entries.push(e); }
     }
     setSel({});
+    if (entries.length) offerUndo(entries, `${entries.length} Vorgänge als ausgeliefert markiert`);
+    else toast("Nur angelieferte Vorgänge können als ausgeliefert markiert werden.");
   }
 
   async function exportCsv() {
@@ -1192,7 +1262,7 @@ function Auslieferung({ setOpenId }) {
     <div class="toolbar">
       <div class="chipsel" role="group" aria-label="Umfang">
         <button aria-pressed=${scope === "offen"} onClick=${() => setScope("offen")}>Bestellt & angeliefert</button>
-        <button aria-pressed=${scope === "alle"} onClick=${() => setScope("alle")}>inkl. ausgeliefert</button>
+        <button aria-pressed=${scope === "alle"} onClick=${() => setScope("alle")}>inkl. Archiv</button>
       </div>
       <label class="check small"><input type="checkbox" checked=${group} onChange=${(e) => setGroup(e.target.checked)} /> nach Ablauf & Empfänger gruppieren</label>
       <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
@@ -1210,7 +1280,7 @@ function Auslieferung({ setOpenId }) {
         <tbody>
           ${rows.length ? grouped.map(([g, list]) => html`
             ${group ? html`<tr class="group-h"><td colspan="11">${g} · ${list.length}</td></tr>` : null}
-            ${list.map((f) => html`<tr key=${f.id}>
+            ${list.map((f) => html`<tr key=${f.id} class=${st.flash && st.flash.has(f.id) ? "flash" : ""}>
               <td><input type="checkbox" aria-label=${"Auswählen " + L.fullName(f)} checked=${!!sel[f.id]} onChange=${(e) => setSel(Object.assign({}, sel, { [f.id]: e.target.checked }))} /></td>
               <td><${StatusPill} status=${f.status} /></td>
               <td><a href="#" onClick=${(e) => { e.preventDefault(); setOpenId(f.id); }}><b>${L.fullName(f)}</b></a>${f.hold ? html`<div><span class="tag hold">${f.hold}</span></div>` : null}</td>
@@ -1218,7 +1288,11 @@ function Auslieferung({ setOpenId }) {
               <td>${L.fahrzeugText(f)}<div class="small faint">${f.fin ? html`<${FinText} fin=${f.fin} />` : (f.kennzeichen || "")}</div></td>
               <td>${f.ablauf || html`<span class="faint">–</span>`}</td>
               <td><div>${empfName(f) || html`<span class="faint">–</span>`}</div><div class="addr">${f.adresse || ""}</div></td>
-              <td class="num">${f.anlieferung ? L.deDate(f.anlieferung) : html`<button class="btn sm" disabled=${ro} onClick=${() => updateFall(f.id, { anlieferung: L.todayIso(), status: "angeliefert" }, "Heute angeliefert").catch(() => {})}>heute</button>`}</td>
+              <td class="num">${f.anlieferung ? L.deDate(f.anlieferung) : confirmId === f.id
+                ? html`<span class="confirm-inline">Heute angeliefert?
+                    <button class="btn sm primary" onClick=${() => { setConfirmId(null); updateFall(f.id, { anlieferung: L.todayIso(), status: "angeliefert" }, "Heute angeliefert").catch(() => {}); }}>Ja</button>
+                    <button class="btn sm ghost" onClick=${() => setConfirmId(null)}>Nein</button></span>`
+                : html`<button class="btn sm" disabled=${ro} onClick=${() => setConfirmId(f.id)}>heute</button>`}</td>
               <td class="c"><input type="checkbox" aria-label="Bändchen" checked=${!!f.baendchen} disabled=${ro} onChange=${(e) => updateFall(f.id, { baendchen: e.target.checked }).catch(() => {})} /></td>
               <td class="c">${f.ablauf === "Schicken" ? html`<input type="checkbox" aria-label="UPS-Sticker" checked=${!!f.upsSticker} disabled=${ro} onChange=${(e) => updateFall(f.id, { upsSticker: e.target.checked }).catch(() => {})} />` : html`<span class="faint">–</span>`}</td>
               <td class="small" style="max-width:260px">${f.kommentar || ""}</td>
@@ -1304,6 +1378,35 @@ function Einstellungen() {
   </div>`;
 }
 
+function PdfPreview({ title, blob, onClose }) {
+  const ref = useRef(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    let dead = false;
+    (async () => {
+      try {
+        const buf = await blob.arrayBuffer();
+        const pdf = await pdfLib().getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+        for (let i = 1; i <= pdf.numPages && !dead; i++) {
+          const page = await pdf.getPage(i);
+          const vp1 = page.getViewport({ scale: 1 });
+          const vp = page.getViewport({ scale: 1400 / vp1.width });
+          const c = document.createElement("canvas");
+          c.width = vp.width; c.height = vp.height;
+          await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+          if (ref.current) ref.current.appendChild(c);
+        }
+      } catch (e) { setErr(String(e.message || e)); }
+    })();
+    return () => { dead = true; };
+  }, [blob]);
+  return html`<${Modal} title=${"Vorschau: " + title} onClose=${onClose} wide=${true}>
+    <div class="banner info">Ohne Anmeldung kann die Seite keine Dateien speichern. Hier siehst du, wie das PDF aussieht.</div>
+    ${err ? html`<div class="banner bad">${err}</div>` : null}
+    <div class="pdfprev" ref=${ref} style="display:flex;flex-direction:column;gap:10px"></div>
+  <//>`;
+}
+
 // =====================================================================
 // App
 // =====================================================================
@@ -1313,7 +1416,7 @@ function viewFromHash() { const h = (location.hash || "").replace("#", ""); retu
 function App() {
   const st = useStore();
   const [view, setView] = useState(viewFromHash());
-  const [openId, setOpenId] = useState(null);
+  const openId = st.openId;
   const [neu, setNeu] = useState(false);
   useEffect(() => { const h = () => setView(viewFromHash()); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
   const go = (v) => { setView(v); try { location.hash = v; } catch (e) { /* egal */ } };
@@ -1328,7 +1431,10 @@ function App() {
       </div>
     </div></header>
     <main class="wrap">
-      ${st.mode === "local" ? html`<div class="banner info">Lokaler Testmodus: Daten bleiben nur in diesem Browser. Im claude.ai-Artifact teilen sich alle Bearbeiter dieselben Daten.</div>` : null}
+      ${st.mode === "local" ? html`<div class="banner info" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span style="flex:1;min-width:220px"><b>Testmodus mit Beispieldaten.</b> ${st.demoReason === "noaccess" ? "Du hast keinen Zugriff auf die gemeinsamen Daten. " : ""}Alles, was du hier änderst, bleibt nur in diesem Browser. Die echten Vorgänge sehen nur angemeldete Bearbeiter.</span>
+        <button class="btn sm" onClick=${() => { startDemo(st.demoReason, true); setOpenId(null); toast("Beispieldaten zurückgesetzt"); }}>Beispieldaten zurücksetzen</button></div>` : null}
+      ${st.mode === "db" && st.loaded && !st.faelle.length && st.canEdit === false ? html`<div class="banner" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">Keine Vorgänge sichtbar. Vermutlich hast du keinen Zugriff auf die gemeinsamen Daten.</span><button class="btn sm" onClick=${() => startDemo("noaccess")}>Testmodus mit Beispieldaten</button></div>` : null}
       ${st.loadIssue ? html`<div class="banner bad">${st.loadIssue}</div>` : null}
       ${view === "vorgaenge" ? html`<${Vorgaenge} openId=${openId} setOpenId=${setOpenId} />` : null}
       ${view === "auslieferung" ? html`<${Auslieferung} setOpenId=${setOpenId} />` : null}
@@ -1336,7 +1442,10 @@ function App() {
     </main>
     ${openId ? html`<${Detail} id=${openId} onClose=${() => setOpenId(null)} />` : null}
     ${neu ? html`<${NeuerVorgang} onClose=${() => setNeu(false)} onCreated=${(id) => { setNeu(false); setOpenId(id); }} />` : null}
-    ${st.toast ? html`<div class="toast" role="status">${st.toast}</div>` : null}
+    ${st.preview ? html`<${PdfPreview} title=${st.preview.title} blob=${st.preview.blob} onClose=${() => { S.preview = null; emit(); }} />` : null}
+    ${st.toast ? html`<div class="toast" role="status"><span>${st.toast.msg}</span>${st.toast.undo || st.toast.show ? html`<span class="toast-act">
+      ${st.toast.show && st.toast.show !== st.openId ? html`<button onClick=${() => setOpenId(st.toast.show)}>Anzeigen</button>` : null}
+      ${st.toast.undo ? html`<button onClick=${st.toast.undo}>Rückgängig</button>` : null}</span>` : null}</div>` : null}
   `;
 }
 
