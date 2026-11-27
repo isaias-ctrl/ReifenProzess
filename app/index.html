@@ -813,12 +813,56 @@ function NeuerVorgang({ onClose, onCreated }) {
 // =====================================================================
 // Vorgang-Detail
 // =====================================================================
+// RFZ-Angebot per KI lesen, wenn das Layout nicht erkannt wird (andere Vorlage, Scan, …)
+async function kiAngebote(pdf, pages, onStep) {
+  let limits = null;
+  try { limits = await S.sample.limits(); } catch (e) { limits = null; }
+  const max = limits && limits.images ? Math.min(limits.images.maxCount || 0, 20) : 0;
+  const mitText = pages.map((p, i) => [i + 1, p.some((x) => x.str.trim())]).filter((x) => x[1]).map((x) => x[0]);
+  const nums = (mitText.length ? mitText : pages.map((_, i) => i + 1)).slice(0, max);
+  onStep(`KI liest das Angebot (${nums.length} Seite${nums.length === 1 ? "" : "n"}) …`);
+  const images = max ? await renderPages(pdf, nums, 1300) : [];
+  const text = pages.map((p, i) => {
+    const lines = P.groupLines(p.filter((x) => x.str.trim())).map((l) => P.joinItems(l.items)).join("\n");
+    return lines ? `--- Seite ${i + 1} ---\n${lines}` : "";
+  }).filter(Boolean).join("\n").slice(0, 14000);
+  const prompt = [
+    "Du liest Angebote des Reifenhändlers RFZ für Winterkompletträder aus. Meist steht ein Angebot (= ein Satz) pro Seite, leere Seiten ignorieren.",
+    images.length ? `Angehängt sind die Seiten ${nums.join(", ")} als Bilder (in dieser Reihenfolge).` : "",
+    text ? "Eingebetteter Text der Seiten:\n<<<\n" + text + "\n>>>" : "",
+    "Antworte NUR mit JSON in dieser Form:",
+    '{"angebote": [{"satz": 1, "belegNr": "7874" oder null, "datum": "24.11.2026" oder null,',
+    ' "felge": "komplette Felgenzeile, z. B. Alufelge 8.0Jx18 5x112/38/57.1 Dezent TR ECE Silver" oder null,',
+    ' "reifen": "komplette Reifenzeile, z. B. 235/55R18 104H XL M+S 3PMSF BluEarth-Winter (V906) Yokohama" oder null,',
+    ' "eu": {"roll": "D", "nass": "B", "geraeusch": "B", "db": "70"} oder null,',
+    ' "rdks": "z. B. RDKS indirekt" oder null, "zubehoer": ["…"], "montage": "Montagezeile" oder null,',
+    ' "fin": "FIN falls angegeben" oder null, "name": "Nutzername falls angegeben" oder null,',
+    ' "warenwert": Zahl (netto) oder null, "endbetrag": Zahl (Endbetrag BRUTTO inkl. MwSt.) oder null,',
+    ' "einzelpreiseSichtbar": true wenn bei den Positionen Einzelpreise/Netto/Brutto stehen, sonst false}]}',
+    "Beträge als Zahl mit Punkt als Dezimaltrenner (1106.22). Erfinde nichts.",
+  ].filter(Boolean).join("\n");
+  const res = await S.sample.json(prompt, images.length ? { images, modelTier: "default" } : { modelTier: "default" });
+  const list = res && Array.isArray(res.angebote) ? res.angebote : [];
+  const num = (v) => (v == null || v === "" ? null : typeof v === "number" ? v : P.parseMoney(String(v)) ?? (isNaN(parseFloat(v)) ? null : parseFloat(v)));
+  const offers = list.map((o, i) => ({
+    satz: i + 1, belegNr: o.belegNr ? String(o.belegNr) : null, datum: o.datum || null, kundenNr: null,
+    felge: o.felge ? P.parseFelge(String(o.felge)) : null,
+    reifen: o.reifen ? Object.assign(P.parseReifen(String(o.reifen)), { label: null, eu: o.eu || null }) : null,
+    rdks: o.rdks || null, montage: o.montage || null, zubehoer: Array.isArray(o.zubehoer) ? o.zubehoer.map(String) : [],
+    fin: o.fin ? String(o.fin).replace(/\s/g, "").toUpperCase() : null, schlNr: null, fahrzeug: null, name: o.name || null,
+    warenwert: num(o.warenwert), endbetrag: num(o.endbetrag), hasPrices: !!o.einzelpreiseSichtbar, quelle: "ki",
+  }));
+  return { offers, mitPreisen: offers.some((o) => o.hasPrices), ki: true };
+}
+
+function renumber(list) { return list.map((o, i) => Object.assign({}, o, { satz: i + 1 })); }
+
 function offerFromParsed(o) {
   return {
     satz: o.satz, belegNr: o.belegNr || null, datum: o.datum || null, kundenNr: o.kundenNr || null,
     felge: o.felge || null, reifen: o.reifen || null, rdks: o.rdks || null, montage: o.montage || null, zubehoer: o.zubehoer || [],
     fin: o.fin || null, schlNr: o.schlNr || null, fahrzeug: o.fahrzeug || null, name: o.name || null,
-    warenwert: o.warenwert, endbetrag: o.endbetrag, aufschlagProzent: null, nullBestaetigt: null,
+    warenwert: o.warenwert, endbetrag: o.endbetrag, aufschlagProzent: null, nullBestaetigt: null, quelle: o.quelle || "parser",
   };
 }
 
@@ -854,16 +898,48 @@ function Detail({ id, onClose }) {
   // ---- Angebote hochladen ----
   async function onOffers(files) {
     setWarn([]);
+    const w = [];
     try {
       let mp = null, op = null;
       for (const file of files) {
+        if (!(/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || ""))) { w.push(`${file.name}: keine PDF-Datei.`); continue; }
         setBusy("Lese " + file.name + " …");
-        const { pages } = await pdfPages(await file.arrayBuffer());
-        const parsed = P.parseOfferPdf(pages);
-        if (!parsed.offers.length) { setWarn((w) => w.concat([`${file.name}: Keine RFZ-Angebote erkannt.`])); continue; }
-        if (parsed.mitPreisen) mp = { file, parsed }; else op = { file, parsed };
+        const { pdf, pages } = await pdfPages(await file.arrayBuffer());
+        let parsed = P.parseOfferPdf(pages);
+        const hatText = pages.some((p) => p.some((x) => x.str.trim()));
+        const unvollstaendig = parsed.offers.length && parsed.offers.some((o) => o.endbetrag == null);
+        if ((!parsed.offers.length || unvollstaendig) && S.sample) {
+          try {
+            const ki = await kiAngebote(pdf, pages, setBusy);
+            if (ki.offers.length) { parsed = ki; w.push(`${file.name}: Layout nicht erkannt, von der KI gelesen. Bitte Beträge mit dem PDF vergleichen.`); }
+          } catch (e) { w.push(`${file.name}: ${kiFehlerText(e && e.code ? e.code : (e.message || e))}`); }
+        }
+        if (!parsed.offers.length) {
+          w.push(`${file.name}: Keine RFZ-Angebote erkannt (${pages.length} Seite${pages.length === 1 ? "" : "n"}${hatText ? "" : ", kein Text im PDF, vermutlich ein Scan"}).` +
+            (S.sample ? "" : " Angemeldet in claude.ai liest die KI auch abweichende PDFs."));
+          continue;
+        }
+        const priced = parsed.offers.filter((o) => o.hasPrices), unpriced = parsed.offers.filter((o) => !o.hasPrices);
+        if (priced.length && unpriced.length) {
+          // beide Versionen in einem PDF
+          mp = { file, parsed: { offers: renumber(priced), mitPreisen: true } };
+          // Seiten ohne Preise als eigenes PDF, damit beim Nutzer keine RFZ-Preise landen
+          let opFile = null;
+          const opSeiten = unpriced.flatMap((o) => o.seiten || []);
+          if (opSeiten.length) {
+            const blob = await window.Coc.auszug(new Uint8Array(await file.arrayBuffer()), opSeiten);
+            opFile = new File([blob], (file.name || "Angebot").replace(/\.pdf$/i, "") + "_ohne_Preise.pdf", { type: "application/pdf" });
+          }
+          op = { file: opFile || file, parsed: { offers: renumber(unpriced), mitPreisen: false } };
+          w.push(`${file.name}: enthält beide Versionen (${priced.length} mit, ${unpriced.length} ohne Preise).`);
+        } else if (parsed.mitPreisen) mp = { file, parsed };
+        else if (!mp && parsed.offers.every((o) => o.endbetrag != null) && !files.some((x) => x !== file)) {
+          // nur eine Datei ohne Einzelpreise, aber mit Endbeträgen: reicht für die Zuzahlung
+          mp = { file, parsed }; op = { file, parsed };
+          w.push(`${file.name}: nur die Version ohne Einzelpreise. Die Endbeträge reichen für die Zuzahlung.`);
+        } else op = { file, parsed };
       }
-      if (!mp && !op) return;
+      if (!mp && !op) { setWarn(w); return; }
       setBusy("Speichere Dateien …");
       const patch = {};
       if (mp) {
@@ -873,16 +949,16 @@ function Detail({ id, onClose }) {
         if (sIdx < L.STATUS_IDX.angebote) patch.status = "angebote";
         patch.angeboteAm = nowIso();
       }
-      if (op) patch.angebotOP = await storeFile(op.file, "application/pdf");
-      const w = [];
+      if (op) patch.angebotOP = op.file === (mp && mp.file) ? patch.angebotMP : await storeFile(op.file, "application/pdf");
       if (mp) w.push(...L.pruefeAngebote(f, mp.parsed.offers));
-      if (mp && op && mp.parsed.offers.length !== op.parsed.offers.length) w.push(`Mit Preisen: ${mp.parsed.offers.length} Sätze, ohne Preise: ${op.parsed.offers.length} Sätze. Passen die beiden PDFs zusammen?`);
+      if (mp && op && mp.file !== op.file && mp.parsed.offers.length !== op.parsed.offers.length) w.push(`Mit Preisen: ${mp.parsed.offers.length} Sätze, ohne Preise: ${op.parsed.offers.length} Sätze. Passen die beiden PDFs zusammen?`);
       if (!mp && op && !(f.angebote || []).length) w.push("Nur die Version ohne Preise erkannt. Für die Zuzahlung wird die Version mit Preisen gebraucht.");
       if (mp && !f.fin && mp.parsed.offers[0] && mp.parsed.offers[0].fin) patch.fin = mp.parsed.offers[0].fin;
       setWarn(w);
-      await set(patch, mp ? `${mp.parsed.offers.length} Angebote eingelesen (Beleg ${mp.parsed.offers.map((o) => o.belegNr).filter(Boolean).join(", ") || "–"})` : "Angebots-PDF ohne Preise hinterlegt");
+      await set(patch, mp ? `${mp.parsed.offers.length} Angebote eingelesen${mp.parsed.ki ? " (per KI)" : ""} (Beleg ${mp.parsed.offers.map((o) => o.belegNr).filter(Boolean).join(", ") || "–"})` : "Angebots-PDF ohne Preise hinterlegt");
       toast(mp ? `${mp.parsed.offers.length} Sätze eingelesen` : "PDF ohne Preise gespeichert");
     } catch (e) {
+      setWarn(w);
       toast("PDF konnte nicht gelesen werden: " + (e.message || e));
     } finally { setBusy(null); }
   }
@@ -1044,13 +1120,13 @@ function Detail({ id, onClose }) {
           ${f.angebotMP ? html`<span class="tag ok">mit Preisen</span> ${fileUrl(f.angebotMP) ? html`<a href=${fileUrl(f.angebotMP)} target="_blank" rel="noopener">${f.angebotMP.name}</a>` : f.angebotMP.name}` : html`<span class="tag">mit Preisen fehlt</span>`}
           ${f.angebotOP ? html`<span class="tag ok">ohne Preise</span> ${fileUrl(f.angebotOP) ? html`<a href=${fileUrl(f.angebotOP)} target="_blank" rel="noopener">${f.angebotOP.name}</a>` : f.angebotOP.name}` : html`<span class="tag">ohne Preise fehlt</span>`}
         </div>
-        ${warn.length ? html`<div class="banner bad" style="margin-top:10px">${warn.map((w) => html`<div>${w}</div>`)}</div>` : null}
+        ${warn.length ? html`<div class="banner" style="margin-top:10px">${warn.map((w) => html`<div>${w}</div>`)}</div>` : null}
         ${calced.length ? html`
           <div class="tbl-wrap" style="margin-top:12px">
             <table class="t">
               <thead><tr><th>Satz</th><th>Felge / Reifen</th><th class="r">RFZ brutto</th><th class="r">Aufschlag %</th><th class="r">Nutzerpreis</th><th class="r">Zuzahlung</th></tr></thead>
               <tbody>${calced.map((o) => html`<tr key=${o.satz} class=${o.satz === f.gewaehlterSatz ? "chosen" : ""}>
-                <td><b>${o.satz}.</b><div class="faint small mono">${o.belegNr || ""}</div></td>
+                <td><b>${o.satz}.</b><div class="faint small mono">${o.belegNr || ""}</div>${o.quelle === "ki" ? html`<span class="tag warn" title="Von der KI gelesen, Beträge bitte prüfen">KI</span>` : null}</td>
                 <td style="min-width:200px"><div>${L.felgeText(o)}</div><div class="muted small">${L.reifenText(o)}</div>${o.rdks ? html`<div class="faint small">${o.rdks}</div>` : null}</td>
                 <td class="r">${L.euro(o.endbetrag)}</td>
                 <td class="r"><input class="inline-num" aria-label=${"Aufschlag Satz " + o.satz} inputmode="decimal" value=${o.aufschlagProzent == null ? "" : String(o.aufschlagProzent).replace(".", ",")} placeholder=${String(settings.aufschlagProzent)} disabled=${ro || !!o.nullBestaetigt}

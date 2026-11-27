@@ -74,8 +74,18 @@
   }
 
   function isOfferPage(items) {
-    return items.some((it) => /A\s*N\s*G\s*E\s*B\s*O\s*T/.test(it.str)) &&
-      items.some((it) => /^Bezeichnung$/.test(it.str.trim()));
+    // Text ohne Leerzeichen zusammenziehen, damit auch zerlegte Wörter ("A N G E B O T", "Bezeich" + "nung") passen
+    const joined = items.map((it) => it.str).join("").replace(/\s+/g, "");
+    return /ANGEBOT/i.test(joined) && /Bezeichnung/i.test(joined);
+  }
+
+  // Kopf-Element finden: erst exakt, dann "enthält"; bevorzugt in der Zeile der Tabellenkopfes
+  function findHeader(items, re, nearY) {
+    const exact = items.filter((it) => re.test(it.str.trim()));
+    const cands = exact.length ? exact : [];
+    if (!cands.length) return null;
+    if (nearY == null) return cands[0];
+    return cands.slice().sort((a, b) => Math.abs(a.y - nearY) - Math.abs(b.y - nearY))[0];
   }
 
   function classify(desc) {
@@ -119,16 +129,17 @@
 
   function parsePage(rawItems) {
     const items = cleanItems(rawItems);
-    const hPos = findItem(items, /^Pos$/);
-    const hBez = findItem(items, /^Bezeichnung$/);
-    const hMenge = findItem(items, /^Menge$/);
-    const hEinzel = findItem(items, /^Einzelpreis/);
-    const hNetto = findItem(items, /^Netto/);
-    const hBrutto = findItem(items, /^Brutto/);
+    const hBez = findHeader(items, /^Bezeichnung$/) || findHeader(items, /Bezeichnung/);
+    const hy = hBez ? hBez.y : null;
+    const near = (it) => it && hy != null && Math.abs(it.y - hy) < 4 ? it : null;
+    const hMenge = near(findHeader(items, /^Menge$/, hy)) || near(findHeader(items, /^Menge|Anz/i, hy));
+    const hEinzel = near(findHeader(items, /^Einzelpreis|^E-?Preis|^Preis/i, hy));
+    const hNetto = near(findHeader(items, /^Netto/i, hy));
+    const hBrutto = near(findHeader(items, /^Brutto/i, hy));
     const hMwst = items.find((it) => /^MwSt\.?$/.test(it.str.trim()) && hBez && Math.abs(it.y - hBez.y) < 3);
-    const hWaren = findItem(items, /^Warenwert$/);
-    const hEnd = findItem(items, /^Endbetrag/);
-    const hZahlbar = findItem(items, /^Zahlbar/);
+    const hWaren = findItem(items, /^Warenwert/);
+    const hEnd = findItem(items, /^Endbetrag|^Gesamtbetrag|^Rechnungsbetrag/i);
+    const hZahlbar = findItem(items, /^Zahlbar/) || hWaren || hEnd;
 
     // Kopfdaten
     const hKunde = items.find((it) => /^Kunden$/.test(it.str.trim()) && it.x > 300) || findItem(items, /^Kunden-?Nr/);
@@ -149,9 +160,10 @@
     const lines = groupLines(body);
 
     const descMinX = hBez ? hBez.x - 4 : 60;
-    const numMinX = hMenge ? hMenge.x - 12 : 270;
+    // ohne erkannte Mengen-Spalte: erste Zahlenspalte rechts der Bezeichnung schätzen
+    const numMinX = hMenge ? hMenge.x - 12 : (hEinzel ? hEinzel.x - 60 : (hBez ? hBez.x + 205 : 270));
     const cols = [
-      ["menge", hMenge],
+      ["menge", hMenge || (hEinzel ? { x: hEinzel.x - 40, w: 20 } : null)],
       ["einzel", hEinzel],
       ["netto", hNetto],
       ["brutto", hBrutto],
@@ -238,10 +250,11 @@
    */
   function parseOfferPdf(pages) {
     const offers = [];
-    for (const raw of pages) {
-      const items = cleanItems(raw);
+    for (let pi = 0; pi < pages.length; pi++) {
+      const items = cleanItems(pages[pi]);
       if (!items.length || !isOfferPage(items)) continue;
       const p = parsePage(items);
+      p.seiten = [pi + 1];
       const prev = offers[offers.length - 1];
       const continuation = prev && (
         (p.blatt && p.blatt > 1 && (!p.belegNr || p.belegNr === prev.belegNr)) ||
@@ -249,6 +262,7 @@
       );
       if (continuation) {
         prev.positions = prev.positions.concat(p.positions);
+        prev.seiten = prev.seiten.concat(p.seiten);
         for (const k of ["felge", "reifen", "rdks", "montage", "fin", "schlNr", "fahrzeug", "name", "warenwert", "mwstBetrag", "endbetrag"]) {
           if (prev[k] == null && p[k] != null) prev[k] = p[k];
         }
@@ -271,7 +285,7 @@
     return parts.join(" · ");
   }
 
-  const api = { parseOfferPdf, parseEuLabel, parsePage, groupLines, joinItems, parseMoney, summary };
+  const api = { parseOfferPdf, parseEuLabel, parseFelge, parseReifen, parsePage, groupLines, joinItems, parseMoney, summary };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OfferParser = api;
 })(typeof window !== "undefined" ? window : this);
