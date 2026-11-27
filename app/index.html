@@ -1,0 +1,1346 @@
+<title>KKD Winterräder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: Werkstatt-Leitstand. Kopfleiste + Statusleiste, Liste links, Vorgang als Seitenpanel. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #eaeef3;
+  --line: #d5dce5;
+  --ink: #0f1d2b;
+  --ink-2: #4a5867;
+  --ink-3: #7c8896;
+  --accent: #1f5fa6;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3edf8;
+  --ok: #1d7a4f;
+  --ok-soft: #e2f3ea;
+  --warn: #a35a00;
+  --warn-soft: #fbf0dc;
+  --bad: #b3261e;
+  --bad-soft: #fbe6e4;
+  --shadow: 0 1px 2px rgba(15, 29, 43, .06), 0 8px 24px rgba(15, 29, 43, .08);
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e141b; --surface: #151d26; --surface-2: #1c2632; --line: #2a3644;
+    --ink: #e6edf4; --ink-2: #a9b6c4; --ink-3: #7b8896;
+    --accent: #6aa6e8; --accent-ink: #08131f; --accent-soft: #19304a;
+    --ok: #5cc690; --ok-soft: #133024; --warn: #f0b35a; --warn-soft: #3a2a12; --bad: #f2877e; --bad-soft: #3d1a18;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e141b; --surface: #151d26; --surface-2: #1c2632; --line: #2a3644;
+  --ink: #e6edf4; --ink-2: #a9b6c4; --ink-3: #7b8896;
+  --accent: #6aa6e8; --accent-ink: #08131f; --accent-soft: #19304a;
+  --ok: #5cc690; --ok-soft: #133024; --warn: #f0b35a; --warn-soft: #3a2a12; --bad: #f2877e; --bad-soft: #3d1a18;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-2); }
+.faint { color: var(--ink-3); }
+.small { font-size: 12.5px; }
+
+/* Kopf */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top-in { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; align-items: baseline; gap: 8px; margin-right: 8px; }
+.brand b { font-size: 16px; letter-spacing: .01em; }
+.brand span { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: .08em; text-transform: uppercase; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.tab { border: 0; background: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.tab:hover { background: var(--surface-2); color: var(--ink); }
+.tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.top-right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.wrap { padding-block: 16px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1440px; margin: 0 auto; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); padding: 7px 12px; border-radius: 6px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--ink-3); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.ghost { border-color: transparent; background: none; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--surface-2); color: var(--ink); }
+.btn.sm { padding: 4px 9px; font-size: 12.5px; }
+.btn.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.btn.danger { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Banner */
+.banner { padding: 9px 12px; border-radius: var(--r); background: var(--warn-soft); color: var(--warn); margin-bottom: 14px; font-size: 13px; }
+.banner.info { background: var(--accent-soft); color: var(--accent); }
+.banner.bad { background: var(--bad-soft); color: var(--bad); }
+.banner.ok { background: var(--ok-soft); color: var(--ok); }
+
+/* Statusleiste */
+.flow { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.flow button { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r); padding: 8px 10px; cursor: pointer; min-width: 0; }
+.flow button:hover { border-color: var(--ink-3); }
+.flow button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.flow .n { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.flow .l { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow .step { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+@media (max-width: 1000px) { .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.search { flex: 1 1 240px; min-width: 0; max-width: 420px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.chipsel { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.chipsel button { border: 0; background: none; padding: 6px 10px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.chipsel button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+/* Liste */
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) 110px 140px minmax(0, 1.6fr) 64px; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.row:first-child { border-top: 0; }
+.row:hover { background: var(--surface-2); }
+.row.sel { background: var(--accent-soft); }
+.row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .veh { min-width: 0; }
+.row .veh div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .age { text-align: right; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.row-head { cursor: default; background: var(--surface-2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; padding-block: 7px; }
+.row-head:hover { background: var(--surface-2); }
+@media (max-width: 900px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .row .veh, .row .bud, .row .age { display: none; }
+  .row .next { grid-column: 1 / -1; }
+  .row-head { display: none; }
+}
+.empty { padding: 36px 16px; text-align: center; color: var(--ink-2); }
+
+/* Pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.s-angelegt { color: var(--ink-2); }
+.pill.s-angefragt, .pill.s-nutzer, .pill.s-bestellt { background: var(--accent-soft); color: var(--accent); }
+.pill.s-angebote, .pill.s-entschieden, .pill.s-angeliefert { background: var(--warn-soft); color: var(--warn); }
+.pill.s-erledigt { background: var(--ok-soft); color: var(--ok); }
+.tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11.5px; font-weight: 600; background: var(--surface-2); color: var(--ink-2); }
+.tag.hold { background: var(--bad-soft); color: var(--bad); }
+.tag.self { background: var(--accent-soft); color: var(--accent); }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* Panel */
+.scrim { position: fixed; inset: 0; background: rgba(8, 15, 24, .35); z-index: 40; }
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100%); background: var(--bg); z-index: 41; display: flex; flex-direction: column; box-shadow: var(--shadow); border-left: 1px solid var(--line); }
+.panel-head { background: var(--surface); border-bottom: 1px solid var(--line); padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: 12px; padding-left: 18px; padding-right: max(18px, env(safe-area-inset-right, 0px)); display: flex; gap: 12px; align-items: flex-start; }
+.panel-head h2 { margin: 0; font-size: 19px; text-wrap: balance; }
+.panel-body { overflow-y: auto; padding: 16px 18px calc(32px + env(safe-area-inset-bottom, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.stepper { display: flex; gap: 3px; margin-top: 10px; }
+.stepper i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.stepper i.done { background: var(--accent); }
+.stepper i.cur { background: var(--warn); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.card h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); display: flex; align-items: center; gap: 8px; }
+.card h3 .n { font-family: var(--mono); color: var(--accent); }
+.card.focus { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.card.dim { opacity: .82; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+@media (max-width: 560px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.f > span { font-size: 12px; color: var(--ink-2); font-weight: 500; }
+.f input, .f select, .f textarea { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); min-width: 0; width: 100%; }
+.f textarea { resize: vertical; min-height: 70px; }
+.f input:focus, .f select:focus, .f textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.f.full { grid-column: 1 / -1; }
+.check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 12px; }
+.kv dt { color: var(--ink-3); font-size: 12.5px; }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+.drop { border: 1.5px dashed var(--line); border-radius: var(--r); padding: 18px; text-align: center; color: var(--ink-2); cursor: pointer; background: var(--surface); }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.drop input { display: none; }
+.fileline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+
+/* Angebotstabelle */
+.tbl-wrap { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.t td.r, table.t th.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.t tr.chosen td { background: var(--ok-soft); }
+.zz0 { color: var(--ok); font-weight: 600; }
+.zzx { color: var(--warn); font-weight: 600; }
+.inline-num { width: 64px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); text-align: right; }
+
+.hint { border-radius: var(--r); background: var(--warn-soft); color: var(--ink); padding: 12px 14px; margin-top: 12px; border: 1px solid transparent; }
+.hint b { color: var(--warn); }
+.hint.bad { background: var(--bad-soft); }
+
+/* Modal */
+.modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 15, 24, .45); }
+.modal-box { background: var(--bg); border-radius: 10px; width: min(760px, 100%); max-height: calc(100% - 24px); display: flex; flex-direction: column; box-shadow: var(--shadow); border: 1px solid var(--line); }
+.modal-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 10px 10px 0 0; }
+.modal-head h2 { margin: 0; font-size: 17px; flex: 1; }
+.modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.modal-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; background: var(--surface); border-radius: 0 0 10px 10px; }
+.mailbody { font-family: var(--font); min-height: 260px !important; line-height: 1.5; }
+
+/* Auslieferung */
+table.deliv { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 13px; }
+table.deliv th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); padding: 7px 8px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+table.deliv td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.deliv tr:hover td { background: var(--surface-2); }
+table.deliv td.c { text-align: center; }
+table.deliv .addr { white-space: pre-line; color: var(--ink-2); font-size: 12px; max-width: 220px; }
+.deliv-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.group-h td { background: var(--accent-soft) !important; color: var(--accent); font-weight: 600; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; z-index: 80; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+.spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+.settings { display: flex; flex-direction: column; gap: 14px; max-width: 960px; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.log li { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; }
+.log time { color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; }
+.fin { font-family: var(--mono); letter-spacing: .02em; }
+h1.page { font-size: 20px; margin: 4px 0 12px; }
+</style>
+
+<div id="app"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="parser.js"></script>
+<script src="logic.js"></script>
+<script src="pdfs.js"></script>
+<script>
+(function () {
+"use strict";
+const { html, render, useState, useEffect, useMemo, useRef } = window.htmPreact;
+const L = window.Logic;
+const P = window.OfferParser;
+
+// =====================================================================
+// Store (gemeinsame Datenbank über claude.use("db"), sonst lokal)
+// =====================================================================
+const S = {
+  mode: "loading", // loading | db | local
+  db: null, assets: null, sample: null, downloads: null, user: null,
+  faelle: [], settings: clone(L.DEFAULT_SETTINGS), settingsLoaded: false,
+  loadIssue: null, readonly: false,
+  absender: lsGet("kkd-absender") || "",
+  localFiles: {}, // nur lokaler Modus: id -> Blob
+};
+const listeners = new Set();
+function emit() { listeners.forEach((fn) => fn()); }
+function useStore() {
+  const [, set] = useState(0);
+  useEffect(() => { const fn = () => set((n) => n + 1); listeners.add(fn); fn(); return () => listeners.delete(fn); }, []);
+  return S;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* egal */ } }
+function nowIso() { return new Date().toISOString(); }
+
+function mergeSettings(stored) {
+  const d = clone(L.DEFAULT_SETTINGS);
+  if (!stored) return d;
+  const out = Object.assign(d, stored);
+  out.vorlagen = Object.assign(clone(L.DEFAULT_SETTINGS.vorlagen), stored.vorlagen || {});
+  return out;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  S.toast = msg; emit();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { S.toast = null; emit(); }, 3600);
+}
+
+async function init() {
+  const c = window.claude;
+  const use = (n) => (c && c.use ? c.use(n).catch(() => null) : Promise.resolve(null));
+  const timer = setTimeout(() => { if (S.mode === "loading") { S.loadIssue = "Die Datenbank antwortet noch nicht. Die Daten werden geladen, sobald die Verbindung steht."; emit(); } }, 10000);
+  const [db, assets, sample, downloads, user] = await Promise.all(["db", "assets", "sample", "downloads", "user"].map(use));
+  Object.assign(S, { db, assets, sample, downloads, user });
+  if (user) {
+    try {
+      const canWrite = await user.can("data.write");
+      if (canWrite === false) S.readonly = true;
+      if (!S.absender) {
+        const me = await user.me();
+        const first = (me.name || "").split(" ")[0].toLowerCase();
+        const hit = S.settings.absender.find((a) => first && a.toLowerCase().startsWith(first));
+        if (hit) S.absender = hit;
+      }
+    } catch (e) { /* optional */ }
+  }
+  if (!db) {
+    clearTimeout(timer);
+    S.mode = "local";
+    try { const raw = lsGet("kkd-local"); if (raw) { const d = JSON.parse(raw); S.faelle = d.faelle || []; S.settings = mergeSettings(d.settings); } } catch (e) { /* leer */ }
+    if (!S.absender) S.absender = S.settings.absender[0] || "";
+    emit();
+    return;
+  }
+  S.mode = "db";
+  db.collection("faelle").onSnapshot((snap) => {
+    S.faelle = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+    if (!snap.metadata.fromCache) { clearTimeout(timer); S.loadIssue = null; S.loaded = true; }
+    emit();
+  }, (e) => { clearTimeout(timer); S.loadIssue = "Vorgänge konnten nicht geladen werden (" + e.code + "). Bitte Seite neu öffnen."; emit(); });
+  db.doc("config/settings").onSnapshot((snap) => {
+    S.settings = mergeSettings(snap.exists ? snap.data() : null);
+    S.settingsLoaded = true;
+    if (!S.absender) S.absender = S.settings.absender[0] || "";
+    emit();
+  }, () => { /* Defaults bleiben */ });
+  emit();
+}
+
+function persistLocal() { lsSet("kkd-local", JSON.stringify({ faelle: S.faelle, settings: S.settings })); }
+
+const queues = {};
+function enqueue(key, fn) {
+  const p = (queues[key] || Promise.resolve()).then(fn, fn);
+  queues[key] = p.catch(() => {});
+  return p;
+}
+
+function writeError(e) {
+  const code = e && e.code;
+  if (code === "invalid_argument" && S.mode === "db") { S.readonly = true; emit(); return "Keine Schreibrechte für diese Daten. Lass dich vom Besitzer als Bearbeiter einladen."; }
+  if (code === "quota_exceeded") return "Speicher voll: " + (e.message || "");
+  return "Speichern fehlgeschlagen" + (code ? " (" + code + ")" : "") + ". Bitte erneut versuchen.";
+}
+
+async function updateFall(id, patch, logText) {
+  const f = S.faelle.find((x) => x.id === id);
+  patch = Object.assign({}, patch, { updatedAt: nowIso() });
+  if (patch.status && f && patch.status !== f.status) patch.statusAt = nowIso();
+  if (logText) patch.log = ((f && f.log) || []).concat([{ at: nowIso(), by: S.absender || "", text: logText }]).slice(-80);
+  if (S.mode === "db") {
+    try { await enqueue(id, () => S.db.collection("faelle").doc(id).update(patch)); }
+    catch (e) { toast(writeError(e)); throw e; }
+  } else {
+    S.faelle = S.faelle.map((x) => (x.id === id ? Object.assign({}, x, patch) : x)); persistLocal(); emit();
+  }
+}
+
+async function createFall(data) {
+  const doc = Object.assign({ createdAt: nowIso(), updatedAt: nowIso(), statusAt: nowIso(), log: [{ at: nowIso(), by: S.absender || "", text: "Vorgang angelegt" }] }, data);
+  if (S.mode === "db") {
+    try { const ref = await S.db.collection("faelle").add(doc); return ref.id; }
+    catch (e) { toast(writeError(e)); throw e; }
+  }
+  const id = "l" + Date.now().toString(36);
+  S.faelle = S.faelle.concat([Object.assign({ id }, doc)]); persistLocal(); emit();
+  return id;
+}
+
+async function deleteFall(id) {
+  if (S.mode === "db") { await enqueue(id, () => S.db.collection("faelle").doc(id).delete()); }
+  else { S.faelle = S.faelle.filter((f) => f.id !== id); persistLocal(); emit(); }
+}
+
+async function saveSettings(next) {
+  if (S.mode === "db") {
+    try { await enqueue("settings", () => S.db.doc("config/settings").set(next)); }
+    catch (e) { toast(writeError(e)); throw e; }
+  } else { S.settings = mergeSettings(next); persistLocal(); emit(); }
+}
+
+// =====================================================================
+// Dateien
+// =====================================================================
+async function storeFile(file, type) {
+  const t = type || file.type || "application/pdf";
+  if (S.assets) {
+    const r = await S.assets.upload(file, { type: t });
+    return { id: r.id, name: file.name || "datei.pdf", type: t, size: r.sizeBytes };
+  }
+  const id = "local-" + Math.random().toString(36).slice(2);
+  S.localFiles[id] = file;
+  return { id, name: file.name || "datei.pdf", type: t, size: file.size, local: true };
+}
+
+async function fileBlob(ref) {
+  if (!ref) throw new Error("Keine Datei");
+  if (S.localFiles[ref.id]) return S.localFiles[ref.id];
+  const res = await fetch("/_blob/" + ref.id);
+  if (!res.ok) throw new Error("Datei nicht abrufbar (" + res.status + ")");
+  return await res.blob();
+}
+
+function fileUrl(ref) {
+  if (!ref) return null;
+  if (S.localFiles[ref.id]) return URL.createObjectURL(S.localFiles[ref.id]);
+  if (ref.local) return null;
+  return "/_blob/" + ref.id;
+}
+
+function blobToBase64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1] || "");
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+async function saveFile(filename, data) {
+  if (S.downloads) {
+    try { await S.downloads.save({ filename, data }); return true; }
+    catch (e) {
+      if (e && (e.code === "cancelled" || e.code === "declined" || e.code === "dismissed")) return false;
+      toast("Speichern nicht möglich (" + (e && e.code ? e.code : "Fehler") + ")");
+      return false;
+    }
+  }
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    return true;
+  } catch (e) { toast("Download in dieser Ansicht nicht möglich."); return false; }
+}
+
+function safeFileName(s) {
+  return String(s || "").replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_").slice(0, 80);
+}
+
+// ---------- PDF lesen ----------
+function pdfLib() {
+  if (!window.pdfjsLib) throw new Error("PDF-Leser nicht geladen");
+  return window.pdfjsLib;
+}
+async function pdfPages(buf) {
+  const pdf = await pdfLib().getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const tc = await page.getTextContent();
+    pages.push(tc.items.map((it) => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width })));
+  }
+  return { pdf, pages };
+}
+async function renderPages(pdf, pageNums, maxW) {
+  const out = [];
+  for (const n of pageNums) {
+    const page = await pdf.getPage(n);
+    const vp1 = page.getViewport({ scale: 1 });
+    const scale = Math.min(2.4, (maxW || 1600) / vp1.width);
+    const vp = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push(await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.86)));
+  }
+  return out;
+}
+
+// ---------- CoC auslesen ----------
+const FIN_RE = /\b([A-HJ-NPR-Z0-9]{17})\b/;
+
+async function readCoc(file, onStep) {
+  let images = [];
+  let text = "";
+  const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || "");
+  if (isPdf) {
+    onStep("PDF wird geöffnet …");
+    const buf = await file.arrayBuffer();
+    const { pdf, pages } = await pdfPages(buf);
+    text = pages.map((p) => p.map((i) => i.str).join(" ")).join("\n").replace(/\s+/g, " ").trim();
+    const withText = pages.map((p, i) => [i + 1, p.filter((x) => x.str.trim()).length]).filter((x) => x[1] > 0).map((x) => x[0]);
+    const nums = (withText.length ? withText : pages.map((_, i) => i + 1)).slice(0, 4);
+    onStep("Seiten werden für die KI vorbereitet …");
+    images = await renderPages(pdf, nums, 1700);
+  } else if (/^image\//.test(file.type)) {
+    images = [file];
+  }
+  const regexFin = (text.toUpperCase().match(FIN_RE) || [])[1] || null;
+
+  if (!S.sample) {
+    return { fin: regexFin, _hinweis: "KI-Auslesen ist in dieser Ansicht nicht verfügbar. Bitte Felder von Hand ergänzen." };
+  }
+  let limits = null;
+  try { limits = await S.sample.limits(); } catch (e) { /* ohne Bilder */ }
+  const maxImg = limits && limits.images ? limits.images.maxCount : 0;
+  const imgs = images.slice(0, Math.max(0, Math.min(maxImg, 4)));
+  const prompt = [
+    "Du liest ein deutsches CoC-Papier (EG-Übereinstimmungsbescheinigung) eines Neuwagens aus.",
+    imgs.length ? `Angehängt sind ${imgs.length} Seite(n) als Bild.` : "Es sind keine Bilder angehängt.",
+    text ? "Zusätzlich der im PDF eingebettete Text (kann unvollständig sein):\n<<<\n" + text.slice(0, 9000) + "\n>>>" : "",
+    "Antworte NUR mit einem JSON-Objekt mit genau diesen Feldern:",
+    '{"fin": "17-stellige Fahrzeug-Identifizierungsnummer (Feld 0.10 / E) oder null",',
+    ' "marke": "Fabrikmarke (Feld 0.1), z. B. Mercedes-Benz, Audi, BMW, Škoda, Kia",',
+    ' "modell": "Handelsbezeichnung (Feld 0.2.1), kurz, z. B. Q3 Sportback 45 TFSI e",',
+    ' "typVariante": "Typ / Variante / Version (Feld 0.2) oder null",',
+    ' "antrieb": "Benzin | Diesel | Hybrid | Plug-in-Hybrid | Elektro | sonstiges",',
+    ' "elektro": true NUR bei reinem Elektrofahrzeug (BEV, kein Verbrennungsmotor), sonst false,',
+    ' "leistungKw": Zahl oder null,',
+    ' "reifen": "Reifen-/Rad-Kombinationen aus Feld 35, kurz, mehrere mit Semikolon, z. B. 235/55 R18 104H; 255/45 R19 104V" oder null,',
+    ' "unsicher": "kurzer Hinweis zu unleserlichen oder unsicheren Feldern" oder null}',
+    "Erfinde nichts. Unbekanntes als null.",
+  ].filter(Boolean).join("\n");
+  onStep("KI liest das CoC-Papier …");
+  const out = await S.sample.json(prompt, imgs.length ? { images: imgs, modelTier: "default" } : { modelTier: "default" });
+  const res = out && typeof out === "object" ? out : {};
+  if (res.fin) res.fin = String(res.fin).replace(/\s/g, "").toUpperCase();
+  if (!res.fin && regexFin) res.fin = regexFin;
+  if (regexFin && res.fin && regexFin !== res.fin) res._hinweis = `Achtung: Im PDF-Text steht die FIN ${regexFin}, die KI hat ${res.fin} gelesen. Bitte prüfen.`;
+  return res;
+}
+
+// =====================================================================
+// Hilfskomponenten
+// =====================================================================
+function StatusPill({ status }) {
+  const s = L.STATUS.find((x) => x.id === status) || L.STATUS[0];
+  return html`<span class=${"pill s-" + s.id}>${s.label}</span>`;
+}
+
+function Field({ label, children, full }) {
+  return html`<label class=${"f" + (full ? " full" : "")}><span>${label}</span>${children}</label>`;
+}
+
+function FinText({ fin }) {
+  if (!fin) return html`<span class="faint">FIN fehlt</span>`;
+  const f = String(fin);
+  return html`<span class="fin" title="WMI · VDS · VIS">${f.slice(0, 3)} ${f.slice(3, 9)} ${f.slice(9)}</span>`;
+}
+
+function CopyBtn({ text, label }) {
+  const [done, setDone] = useState(false);
+  return html`<button class="btn sm ghost" type="button" onClick=${async () => {
+    try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }
+    catch (e) { toast("Kopieren nicht erlaubt. Bitte Text markieren und mit Strg+C kopieren."); }
+  }}>${done ? "Kopiert" : (label || "Kopieren")}</button>`;
+}
+
+function Dropzone({ accept, multiple, onFiles, label, busy }) {
+  const [over, setOver] = useState(false);
+  const ref = useRef(null);
+  return html`<div class=${"drop" + (over ? " over" : "")}
+    role="button" tabindex="0"
+    onClick=${() => !busy && ref.current && ref.current.click()}
+    onKeyDown=${(e) => { if ((e.key === "Enter" || e.key === " ") && ref.current) { e.preventDefault(); ref.current.click(); } }}
+    onDragOver=${(e) => { e.preventDefault(); setOver(true); }}
+    onDragLeave=${() => setOver(false)}
+    onDrop=${(e) => { e.preventDefault(); setOver(false); if (!busy && e.dataTransfer.files.length) onFiles([...e.dataTransfer.files]); }}>
+    <input ref=${ref} type="file" accept=${accept} multiple=${multiple} onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) onFiles(fs); }} />
+    ${busy ? html`<span><span class="spinner"></span> ${busy}</span>` : label}
+  </div>`;
+}
+
+function Modal({ title, onClose, children, foot, wide }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+  return html`<div class="modal" onClick=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div class="modal-box" style=${wide ? "width:min(980px,100%)" : ""} role="dialog" aria-modal="true" aria-label=${title}>
+      <div class="modal-head"><h2>${title}</h2><button class="btn ghost sm" onClick=${onClose} aria-label="Schließen">Schließen</button></div>
+      <div class="modal-body">${children}</div>
+      ${foot ? html`<div class="modal-foot">${foot}</div>` : null}
+    </div>
+  </div>`;
+}
+
+function parseNum(v) {
+  if (v === "" || v == null) return null;
+  const n = parseFloat(String(v).replace(/\./g, "").replace(",", "."));
+  return isNaN(n) ? null : n;
+}
+
+// =====================================================================
+// Mail-Dialog: Text prüfen, als Outlook-Entwurf (.eml) speichern
+// =====================================================================
+function MailDialog({ title, mail: initial, attachments, onClose, onDone, doneLabel, warning }) {
+  const [mail, setMail] = useState(initial);
+  const [sel, setSel] = useState(() => attachments.map((a) => a.default !== false));
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function makeEml() {
+    setBusy(true);
+    try {
+      const att = [];
+      for (let i = 0; i < attachments.length; i++) {
+        if (!sel[i]) continue;
+        const a = attachments[i];
+        const blob = await a.get();
+        att.push({ filename: a.filename, contentType: blob.type || "application/pdf", base64: await blobToBase64(blob) });
+      }
+      const eml = L.buildEml(mail, att);
+      const ok = await saveFile(safeFileName(mail.subject || "Mail") + ".eml", new Blob([eml], { type: "message/rfc822" }));
+      if (ok) { setSaved(true); toast("Entwurf gespeichert. Doppelklick öffnet ihn in Outlook."); }
+    } catch (e) {
+      toast("Entwurf konnte nicht erstellt werden: " + (e.message || e));
+    } finally { setBusy(false); }
+  }
+
+  async function saveAtt(a) {
+    try { const b = await a.get(); await saveFile(a.filename, b); } catch (e) { toast("Anhang nicht verfügbar: " + (e.message || e)); }
+  }
+
+  return html`<${Modal} title=${title} onClose=${onClose} foot=${html`
+      <a class="btn ghost" href=${L.mailtoHref(mail)} target="_blank" rel="noopener">Im Mailprogramm öffnen (ohne Anhang)</a>
+      <${CopyBtn} text=${mail.body} label="Text kopieren" />
+      <button class="btn" onClick=${makeEml} disabled=${busy}>${busy ? html`<span class="spinner"></span> Erstelle …` : "Outlook-Entwurf speichern (.eml)"}</button>
+      ${onDone ? html`<button class=${"btn" + (saved ? " primary" : "")} onClick=${() => { onDone(mail); onClose(); }}>${doneLabel || "Als gesendet markieren"}</button>` : null}
+    `}>
+    ${warning ? html`<div class="banner">${warning}</div>` : null}
+    <div class="grid2">
+      <${Field} label="An"><input id="mail-to" value=${mail.to} onInput=${(e) => setMail(Object.assign({}, mail, { to: e.target.value }))} placeholder="E-Mail-Adresse" /><//>
+      <${Field} label="Betreff"><input id="mail-subject" value=${mail.subject} onInput=${(e) => setMail(Object.assign({}, mail, { subject: e.target.value }))} /><//>
+      <${Field} label="Text" full=${true}><textarea id="mail-body" class="mailbody" value=${mail.body} onInput=${(e) => setMail(Object.assign({}, mail, { body: e.target.value }))}></textarea><//>
+    </div>
+    ${attachments.length ? html`<div>
+      <div class="small muted" style="margin-bottom:6px">Anhänge</div>
+      ${attachments.map((a, i) => html`<div class="fileline" key=${i}>
+        <label class="check"><input type="checkbox" checked=${sel[i]} onChange=${(e) => { const n = sel.slice(); n[i] = e.target.checked; setSel(n); }} /> ${a.label}</label>
+        <span class="faint mono small">${a.filename}</span>
+        <button class="btn sm ghost" onClick=${() => saveAtt(a)}>Einzeln speichern</button>
+        ${a.note ? html`<span class="tag warn">${a.note}</span>` : null}
+      </div>`)}
+    </div>` : null}
+    <p class="small faint" style="margin:0">Der Entwurf öffnet sich per Doppelklick in Outlook als neue, ungesendete Mail mit Anhang. Dort prüfen und auf Senden klicken.</p>
+  <//>`;
+}
+
+// =====================================================================
+// Neuer Vorgang
+// =====================================================================
+function emptyFall(settings) {
+  return { anrede: "Herr", vorname: "", nachname: "", email: "", klasse: "", elektro: false, budgetManuell: null,
+    marke: "", modell: "", fin: "", kennzeichen: "", cocReifen: "", antrieb: "", bezug: "rfz", notiz: "" };
+}
+
+function StammdatenForm({ f, set, settings, compact }) {
+  const budget = L.budgetFor(f, settings);
+  const up = (k) => (e) => set(Object.assign({}, f, { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const finBad = f.fin && !L.isValidFin(f.fin);
+  return html`<div class="grid3">
+    <${Field} label="Anrede"><select id="f-anrede" value=${f.anrede} onChange=${up("anrede")}><option>Herr</option><option>Frau</option><option value="">(ohne)</option></select><//>
+    <${Field} label="Vorname"><input id="f-vorname" value=${f.vorname} onInput=${up("vorname")} /><//>
+    <${Field} label="Nachname"><input id="f-nachname" value=${f.nachname} onInput=${up("nachname")} /><//>
+    <${Field} label="E-Mail Nutzer"><input id="f-email" type="email" value=${f.email} onInput=${up("email")} placeholder="vorname.nachname@…" /><//>
+    <${Field} label="Fahrerklasse"><select id="f-klasse" value=${f.klasse} onChange=${up("klasse")}>
+      <option value="">– wählen –</option>
+      ${settings.klassen.map((k) => html`<option value=${k.id}>${k.label}</option>`)}
+    </select><//>
+    <${Field} label=${"Budget" + (f.budgetManuell ? " (manuell)" : "")}>
+      <div style="display:flex;gap:8px;align-items:center;min-height:34px">
+        <b class="num">${budget != null ? L.euro(budget) : "–"}</b>
+        <label class="check small"><input id="f-elektro" type="checkbox" checked=${!!f.elektro} onChange=${up("elektro")} /> voll elektrisch</label>
+      </div>
+    <//>
+    <${Field} label="Marke"><input id="f-marke" value=${f.marke} onInput=${up("marke")} /><//>
+    <${Field} label="Modell"><input id="f-modell" value=${f.modell} onInput=${up("modell")} /><//>
+    <${Field} label=${finBad ? "FIN (17 Zeichen, ohne I/O/Q prüfen!)" : "FIN"}><input id="f-fin" class="mono" value=${f.fin} onInput=${(e) => set(Object.assign({}, f, { fin: e.target.value.toUpperCase().replace(/\s/g, "") }))} style=${finBad ? "border-color:var(--bad)" : ""} /><//>
+    ${compact ? null : html`
+      <${Field} label="Antrieb laut CoC"><input id="f-antrieb" value=${f.antrieb || ""} onInput=${up("antrieb")} /><//>
+      <${Field} label="Reifen laut CoC (Feld 35)"><input id="f-cocreifen" value=${f.cocReifen || ""} onInput=${up("cocReifen")} /><//>
+      <${Field} label="Kennzeichen (optional)"><input id="f-kennz" value=${f.kennzeichen || ""} onInput=${up("kennzeichen")} /><//>
+      <${Field} label="Bezug"><select id="f-bezug" value=${f.bezug || "rfz"} onChange=${up("bezug")}>
+        <option value="rfz">Über RFZ (Angebot + Bestellung)</option>
+        <option value="selbst">Nutzer bestellt selbst (z. B. ATU)</option>
+      </select><//>
+      <${Field} label="Budget manuell (leer = nach Klasse)"><input id="f-budgetm" inputmode="decimal" value=${f.budgetManuell == null ? "" : f.budgetManuell} onInput=${(e) => set(Object.assign({}, f, { budgetManuell: parseNum(e.target.value) }))} /><//>
+    `}
+  </div>`;
+}
+
+function NeuerVorgang({ onClose, onCreated }) {
+  const st = useStore();
+  const [f, setF] = useState(emptyFall(st.settings));
+  const [coc, setCoc] = useState(null); // {file}
+  const [busy, setBusy] = useState(null);
+  const [info, setInfo] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  async function onCoc(files) {
+    const file = files[0];
+    setCoc({ file });
+    setInfo(null);
+    try {
+      const r = await readCoc(file, setBusy);
+      const next = Object.assign({}, f);
+      if (r.fin) next.fin = r.fin;
+      if (r.marke) next.marke = r.marke;
+      if (r.modell) next.modell = r.modell;
+      if (r.antrieb) next.antrieb = r.antrieb;
+      if (typeof r.elektro === "boolean") next.elektro = r.elektro;
+      if (r.reifen) next.cocReifen = r.reifen;
+      if (r.typVariante) next.typVariante = r.typVariante;
+      if (r.leistungKw) next.leistungKw = r.leistungKw;
+      setF(next);
+      const notes = [r.unsicher, r._hinweis].filter(Boolean);
+      setInfo({ ok: !!(r.fin || r.marke), text: notes.length ? notes.join(" ") : "Fahrzeugdaten aus dem CoC übernommen. Bitte kurz prüfen." });
+    } catch (e) {
+      const code = e && e.code;
+      setInfo({ ok: false, text: code === "not_granted" ? "KI-Auslesen wurde nicht erlaubt. Bitte Felder von Hand ausfüllen." : code === "rate_limited" ? "KI gerade ausgelastet. In einer Minute erneut versuchen oder von Hand ausfüllen." : "CoC konnte nicht ausgelesen werden (" + (code || e.message || "Fehler") + "). Bitte Felder von Hand ausfüllen." });
+    } finally { setBusy(null); }
+  }
+
+  async function save() {
+    if (!f.nachname.trim()) { toast("Bitte mindestens den Nachnamen eintragen."); return; }
+    setSaving(true);
+    try {
+      let cocRef = null;
+      if (coc) cocRef = await storeFile(coc.file);
+      const vorschlag = L.empfaengerVorschlag(f.marke, st.settings);
+      const data = Object.assign({}, f, {
+        fin: (f.fin || "").toUpperCase(),
+        coc: cocRef,
+        status: f.bezug === "selbst" ? "bestellt" : "angelegt",
+        angebote: [], gewaehlterSatz: null,
+        ablauf: vorschlag ? vorschlag.ablauf : "", empfaengerId: vorschlag ? vorschlag.id : "", adresse: vorschlag ? vorschlag.adresse : "",
+        anlieferung: null, bestelltAm: null, ausgeliefertAm: null, upsSticker: false, baendchen: false, hold: "", kommentar: f.notiz || "",
+      });
+      delete data.notiz;
+      const id = await createFall(data);
+      toast("Vorgang angelegt");
+      onCreated(id);
+    } catch (e) { /* toast kam schon */ } finally { setSaving(false); }
+  }
+
+  return html`<${Modal} title="Neuer Vorgang" onClose=${onClose} wide=${true} foot=${html`
+    <button class="btn ghost" onClick=${onClose}>Abbrechen</button>
+    <button class="btn primary" onClick=${save} disabled=${saving || !!busy}>${saving ? "Speichere …" : "Vorgang anlegen"}</button>`}>
+    <${Dropzone} accept="application/pdf,image/*" onFiles=${onCoc} busy=${busy}
+      label=${coc ? html`<b>${coc.file.name}</b><br/><span class="small">Andere Datei hier ablegen, um sie zu ersetzen</span>` : html`<b>CoC-Papier hier ablegen</b> oder klicken (PDF, Foto)<br/><span class="small">Marke, Modell, FIN, Antrieb und Reifengrößen werden automatisch ausgelesen</span>`} />
+    ${info ? html`<div class=${"banner " + (info.ok ? "ok" : "")}>${info.text}</div>` : null}
+    <${StammdatenForm} f=${f} set=${setF} settings=${st.settings} />
+    <${Field} label="Notiz"><textarea id="f-notiz" value=${f.notiz} onInput=${(e) => setF(Object.assign({}, f, { notiz: e.target.value }))}></textarea><//>
+  <//>`;
+}
+
+// =====================================================================
+// Vorgang-Detail
+// =====================================================================
+function offerFromParsed(o) {
+  return {
+    satz: o.satz, belegNr: o.belegNr || null, datum: o.datum || null, kundenNr: o.kundenNr || null,
+    felge: o.felge || null, reifen: o.reifen || null, rdks: o.rdks || null, montage: o.montage || null, zubehoer: o.zubehoer || [],
+    fin: o.fin || null, schlNr: o.schlNr || null, fahrzeug: o.fahrzeug || null, name: o.name || null,
+    warenwert: o.warenwert, endbetrag: o.endbetrag, aufschlagProzent: null, nullBestaetigt: null,
+  };
+}
+
+function Detail({ id, onClose }) {
+  const st = useStore();
+  const f = st.faelle.find((x) => x.id === id);
+  const [edit, setEdit] = useState(null);
+  const [mailDlg, setMailDlg] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [warn, setWarn] = useState([]);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [zeroConfirm, setZeroConfirm] = useState(false);
+
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape" && !mailDlg) onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [mailDlg]);
+
+  if (!f) return null;
+  const settings = st.settings;
+  const sIdx = L.STATUS_IDX[f.status] != null ? L.STATUS_IDX[f.status] : 0;
+  const budget = L.budgetFor(f, settings);
+  const calced = L.calcOffers(f.angebote || [], budget, settings);
+  const hinweis = L.nullHinweis(calced, budget);
+  const selbst = f.bezug === "selbst";
+  const ro = st.readonly;
+
+  const set = (patch, log) => updateFall(f.id, patch, log).catch(() => {});
+
+  // ---- Angebote hochladen ----
+  async function onOffers(files) {
+    setWarn([]);
+    try {
+      let mp = null, op = null;
+      for (const file of files) {
+        setBusy("Lese " + file.name + " …");
+        const { pages } = await pdfPages(await file.arrayBuffer());
+        const parsed = P.parseOfferPdf(pages);
+        if (!parsed.offers.length) { setWarn((w) => w.concat([`${file.name}: Keine RFZ-Angebote erkannt.`])); continue; }
+        if (parsed.mitPreisen) mp = { file, parsed }; else op = { file, parsed };
+      }
+      if (!mp && !op) return;
+      setBusy("Speichere Dateien …");
+      const patch = {};
+      if (mp) {
+        patch.angebotMP = await storeFile(mp.file, "application/pdf");
+        patch.angebote = mp.parsed.offers.map(offerFromParsed);
+        patch.gewaehlterSatz = null;
+        if (sIdx < L.STATUS_IDX.angebote) patch.status = "angebote";
+        patch.angeboteAm = nowIso();
+      }
+      if (op) patch.angebotOP = await storeFile(op.file, "application/pdf");
+      const w = [];
+      if (mp) w.push(...L.pruefeAngebote(f, mp.parsed.offers));
+      if (mp && op && mp.parsed.offers.length !== op.parsed.offers.length) w.push(`Mit Preisen: ${mp.parsed.offers.length} Sätze, ohne Preise: ${op.parsed.offers.length} Sätze. Passen die beiden PDFs zusammen?`);
+      if (!mp && op && !(f.angebote || []).length) w.push("Nur die Version ohne Preise erkannt. Für die Zuzahlung wird die Version mit Preisen gebraucht.");
+      if (mp && !f.fin && mp.parsed.offers[0] && mp.parsed.offers[0].fin) patch.fin = mp.parsed.offers[0].fin;
+      setWarn(w);
+      await set(patch, mp ? `${mp.parsed.offers.length} Angebote eingelesen (Beleg ${mp.parsed.offers.map((o) => o.belegNr).filter(Boolean).join(", ") || "–"})` : "Angebots-PDF ohne Preise hinterlegt");
+      toast(mp ? `${mp.parsed.offers.length} Sätze eingelesen` : "PDF ohne Preise gespeichert");
+    } catch (e) {
+      toast("PDF konnte nicht gelesen werden: " + (e.message || e));
+    } finally { setBusy(null); }
+  }
+
+  function setOffer(satz, patch) {
+    const next = (f.angebote || []).map((o) => (o.satz === satz ? Object.assign({}, o, patch) : o));
+    return next;
+  }
+
+  // ---- Mails ----
+  function openAnfrage() {
+    const mail = L.mailAnfrage(f, settings, st.absender);
+    const att = f.coc ? [{ label: "CoC-Papier", filename: f.coc.name || "CoC.pdf", get: () => fileBlob(f.coc) }] : [];
+    setMailDlg({ title: "Angebotsanfrage an RFZ", mail, attachments: att,
+      warning: !settings.rfzEmail ? "Noch keine RFZ-Adresse hinterlegt (Einstellungen)." : (!f.coc ? "Kein CoC-Papier hinterlegt." : null),
+      doneLabel: "Als angefragt markieren",
+      onDone: () => set({ status: sIdx < L.STATUS_IDX.angefragt ? "angefragt" : f.status, angefragtAm: nowIso() }, "Angebot bei RFZ angefragt") });
+  }
+
+  function openNutzer() {
+    const mail = L.mailNutzer(f, settings, st.absender);
+    const name = L.fullName(f);
+    const att = [];
+    const pref = settings.anhangNutzer || "uebersicht";
+    const uebersicht = {
+      label: "Angebotsübersicht (von der App erstellt, ohne RFZ-Preise)",
+      filename: `Angebote Winterräder ${name}.pdf`,
+      default: pref === "uebersicht" || !f.angebotOP,
+      get: async () => window.Pdfs.uebersicht({ name: [f.vorname, f.nachname].filter(Boolean).join(" "), fahrzeug: L.fahrzeugText(f), fin: f.fin, budgetText: L.euro(budget) }, calced, L.euro),
+    };
+    att.push(uebersicht);
+    if (f.angebotOP) att.push({ label: "RFZ-Angebot ohne Preise", filename: f.angebotOP.name || "Angebot.pdf", default: pref === "op", get: () => fileBlob(f.angebotOP), note: "enthält Warenwert + Endbetrag von RFZ" });
+    const missing = [];
+    if (!f.email) missing.push("E-Mail des Nutzers fehlt");
+    if (budget == null) missing.push("Fahrerklasse/Budget fehlt");
+    if (calced.some((o) => o.zuzahlung == null)) missing.push("Nicht alle Sätze haben einen Preis");
+    setMailDlg({ title: "Angebote an Nutzer", mail, attachments: att, warning: missing.length ? missing.join(" · ") : null,
+      doneLabel: "Als gesendet markieren",
+      onDone: () => set({ status: sIdx < L.STATUS_IDX.nutzer ? "nutzer" : f.status, anNutzerAm: nowIso() }, "Angebote an Nutzer gesendet") });
+  }
+
+  function openBestellung() {
+    const mail = L.mailBestellung(f, settings, st.absender);
+    setMailDlg({ title: "Bestellung an RFZ", mail, attachments: [],
+      warning: !settings.rfzEmail ? "Noch keine RFZ-Adresse hinterlegt (Einstellungen)." : null,
+      doneLabel: "Als bestellt markieren",
+      onDone: () => set({ status: sIdx < L.STATUS_IDX.bestellt ? "bestellt" : f.status, bestelltAm: L.todayIso() }, `${f.gewaehlterSatz}. Satz bei RFZ bestellt`) });
+  }
+
+  async function makeBaendchen() {
+    try {
+      const blob = window.Pdfs.baendchen([{ name: L.fullName(f), fin: f.fin || "", modell: L.fahrzeugText(f), satz: f.gewaehlterSatz }]);
+      const ok = await saveFile(`Baendchen_${safeFileName(L.fullName(f))}.pdf`, blob);
+      if (ok && !f.baendchen) set({ baendchen: true }, "Bändchen erstellt");
+    } catch (e) { toast("Bändchen konnte nicht erstellt werden: " + (e.message || e)); }
+  }
+
+  async function addCoc(files) {
+    setBusy("Speichere CoC …");
+    try {
+      const ref = await storeFile(files[0]);
+      await set({ coc: ref }, "CoC-Papier hinterlegt");
+      setBusy("Lese CoC …");
+      const r = await readCoc(files[0], setBusy).catch(() => null);
+      if (r) {
+        const p = {};
+        for (const [k, v] of [["fin", r.fin], ["marke", r.marke], ["modell", r.modell], ["antrieb", r.antrieb], ["cocReifen", r.reifen]]) if (v && !f[k]) p[k] = v;
+        if (typeof r.elektro === "boolean" && !f.antrieb) p.elektro = r.elektro;
+        if (Object.keys(p).length) { await set(p, "Fahrzeugdaten aus CoC ergänzt"); toast("Fehlende Felder aus dem CoC ergänzt"); }
+      }
+    } finally { setBusy(null); }
+  }
+
+  const chosen = calced.find((o) => o.satz === f.gewaehlterSatz);
+  const cur = (k) => (k === f.status ? "card focus" : "card");
+  const empf = (settings.empfaenger || []).find((e) => e.id === f.empfaengerId);
+
+  return html`
+  <div class="scrim" onClick=${onClose}></div>
+  <aside class="panel" aria-label=${"Vorgang " + L.fullName(f)}>
+    <div class="panel-head">
+      <div style="flex:1;min-width:0">
+        <div class="small faint">${L.fahrzeugText(f)} · <${FinText} fin=${f.fin} /></div>
+        <h2>${L.fullName(f) || "Ohne Namen"}</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+          <${StatusPill} status=${f.status} />
+          ${selbst ? html`<span class="tag self">Selbst bestellt</span>` : null}
+          ${f.hold ? html`<span class="tag hold">Wartet: ${f.hold}</span>` : null}
+          ${budget != null ? html`<span class="tag">Budget ${L.euro(budget)}${f.elektro ? " · Elektro" : ""}</span>` : html`<span class="tag warn">Klasse fehlt</span>`}
+        </div>
+        <div class="stepper" aria-hidden="true">${L.STATUS.map((s, i) => html`<i class=${i < sIdx ? "done" : i === sIdx ? (f.status === "erledigt" ? "done" : "cur") : ""}></i>`)}</div>
+      </div>
+      <button class="btn ghost sm" onClick=${onClose}>Schließen</button>
+    </div>
+    <div class="panel-body">
+      ${ro ? html`<div class="banner">Nur Lesezugriff. Zum Bearbeiten muss dich der Besitzer als Bearbeiter einladen.</div>` : null}
+
+      <section class=${f.status === "angelegt" && !selbst ? "card" : "card"}>
+        <h3>Nutzer & Fahrzeug ${edit ? null : html`<button class="btn sm ghost" style="margin-left:auto" onClick=${() => setEdit(Object.assign(emptyFall(), f))} disabled=${ro}>Bearbeiten</button>`}</h3>
+        ${edit ? html`
+          <${StammdatenForm} f=${edit} set=${setEdit} settings=${settings} />
+          <div class="actions">
+            <button class="btn primary" onClick=${async () => {
+              const keys = ["anrede", "vorname", "nachname", "email", "klasse", "elektro", "budgetManuell", "marke", "modell", "fin", "kennzeichen", "cocReifen", "antrieb", "bezug"];
+              const p = {}; for (const k of keys) p[k] = edit[k] == null ? null : edit[k];
+              await set(p, "Stammdaten geändert"); setEdit(null);
+            }}>Speichern</button>
+            <button class="btn ghost" onClick=${() => setEdit(null)}>Abbrechen</button>
+          </div>` : html`
+          <dl class="kv">
+            <dt>E-Mail</dt><dd>${f.email || html`<span class="faint">fehlt</span>`}</dd>
+            <dt>Fahrerklasse</dt><dd>${(settings.klassen.find((k) => k.id === f.klasse) || {}).label || html`<span class="faint">fehlt</span>`}${f.elektro ? " · voll elektrisch" : ""}</dd>
+            <dt>Fahrzeug</dt><dd>${L.fahrzeugText(f)}${f.antrieb ? " · " + f.antrieb : ""}${f.kennzeichen ? " · " + f.kennzeichen : ""}</dd>
+            <dt>FIN</dt><dd><${FinText} fin=${f.fin} /> ${f.fin ? html`<${CopyBtn} text=${f.fin} />` : null}</dd>
+            ${f.cocReifen ? html`<dt>Reifen laut CoC</dt><dd class="mono small">${f.cocReifen}</dd>` : null}
+            <dt>CoC-Papier</dt><dd>${f.coc ? html`<span class="fileline">${fileUrl(f.coc) ? html`<a href=${fileUrl(f.coc)} target="_blank" rel="noopener">${f.coc.name}</a>` : f.coc.name}</span>` : html`<span class="faint">noch nicht hinterlegt</span>`}</dd>
+          </dl>
+          ${!f.coc && !ro ? html`<div style="margin-top:10px"><${Dropzone} accept="application/pdf,image/*" onFiles=${addCoc} busy=${busy} label=${html`<b>CoC nachreichen</b> (PDF oder Foto)`} /></div>` : null}
+        `}
+      </section>
+
+      ${selbst ? html`<section class="card"><h3>Selbst bestellt</h3><p class="muted" style="margin:0">Der Nutzer bestellt die Winterräder selbst (z. B. bei ATU). Angebot und Bestellung über RFZ entfallen. Unten wird nur noch die Auslieferung verfolgt.</p></section>` : html`
+      <section class=${cur("angelegt")}>
+        <h3><span class="n">1</span> Angebot bei RFZ anfragen ${f.angefragtAm ? html`<span class="tag ok" style="margin-left:auto">angefragt ${L.deDate(f.angefragtAm.slice(0, 10))}</span>` : null}</h3>
+        <p class="muted small" style="margin:0">Mail an RFZ mit CoC-Papier im Anhang. Bitte 2–3 Angebote, jeweils mit und ohne Preise.</p>
+        <div class="actions"><button class=${"btn" + (f.status === "angelegt" ? " primary" : "")} onClick=${openAnfrage} disabled=${ro}>Anfrage-Mail erstellen</button></div>
+      </section>
+
+      <section class=${cur("angefragt") === "card focus" || f.status === "angebote" ? "card focus" : "card"}>
+        <h3><span class="n">2</span> Angebote von RFZ</h3>
+        ${!ro ? html`<${Dropzone} accept="application/pdf" multiple=${true} onFiles=${onOffers} busy=${busy}
+          label=${html`<b>Beide RFZ-PDFs hier ablegen</b> (mit und ohne Preise)<br/><span class="small">Die App erkennt selbst, welche Version welche ist, und liest alle Sätze aus.</span>`} />` : null}
+        <div class="fileline" style="margin-top:8px">
+          ${f.angebotMP ? html`<span class="tag ok">mit Preisen</span> ${fileUrl(f.angebotMP) ? html`<a href=${fileUrl(f.angebotMP)} target="_blank" rel="noopener">${f.angebotMP.name}</a>` : f.angebotMP.name}` : html`<span class="tag">mit Preisen fehlt</span>`}
+          ${f.angebotOP ? html`<span class="tag ok">ohne Preise</span> ${fileUrl(f.angebotOP) ? html`<a href=${fileUrl(f.angebotOP)} target="_blank" rel="noopener">${f.angebotOP.name}</a>` : f.angebotOP.name}` : html`<span class="tag">ohne Preise fehlt</span>`}
+        </div>
+        ${warn.length ? html`<div class="banner bad" style="margin-top:10px">${warn.map((w) => html`<div>${w}</div>`)}</div>` : null}
+        ${calced.length ? html`
+          <div class="tbl-wrap" style="margin-top:12px">
+            <table class="t">
+              <thead><tr><th>Satz</th><th>Felge / Reifen</th><th class="r">RFZ brutto</th><th class="r">Aufschlag %</th><th class="r">Nutzerpreis</th><th class="r">Zuzahlung</th></tr></thead>
+              <tbody>${calced.map((o) => html`<tr key=${o.satz} class=${o.satz === f.gewaehlterSatz ? "chosen" : ""}>
+                <td><b>${o.satz}.</b><div class="faint small mono">${o.belegNr || ""}</div></td>
+                <td style="min-width:200px"><div>${L.felgeText(o)}</div><div class="muted small">${L.reifenText(o)}</div>${o.rdks ? html`<div class="faint small">${o.rdks}</div>` : null}</td>
+                <td class="r">${L.euro(o.endbetrag)}</td>
+                <td class="r"><input class="inline-num" aria-label=${"Aufschlag Satz " + o.satz} inputmode="decimal" value=${o.aufschlagProzent == null ? "" : String(o.aufschlagProzent).replace(".", ",")} placeholder=${String(settings.aufschlagProzent)} disabled=${ro || !!o.nullBestaetigt}
+                  onChange=${(e) => { const v = parseNum(e.target.value); set({ angebote: setOffer(o.satz, { aufschlagProzent: v }) }, `Aufschlag Satz ${o.satz}: ${v == null ? "Standard" : v + " %"}`); }} /></td>
+                <td class="r">${L.euro(o.kundenpreis)}</td>
+                <td class="r">${o.zuzahlung == null ? "–" : o.zuzahlung === 0 ? html`<span class="zz0">ohne</span>` : html`<span class="zzx">${L.euro(o.zuzahlung)}</span>`}
+                  ${o.nullBestaetigt ? html`<div class="small faint">auf 0 gerundet<br/>statt ${L.euro(o.zuzahlungNormal)} · eff. ${String(o.effAufschlag).replace(".", ",")} %</div>
+                    ${!ro ? html`<button class="btn sm ghost" onClick=${() => set({ angebote: setOffer(o.satz, { nullBestaetigt: null }) }, `Abrundung Satz ${o.satz} zurückgenommen`)}>zurücknehmen</button>` : null}` : null}
+                </td>
+              </tr>`)}</tbody>
+            </table>
+          </div>
+          ${budget == null ? html`<div class="hint">Für die Zuzahlung fehlt die <b>Fahrerklasse</b>. Bitte oben unter „Bearbeiten“ eintragen.</div>` : null}
+          ${hinweis && !ro ? html`<div class=${"hint" + (hinweis.unterEinkauf ? " bad" : "")}>
+            <div><b>Kein Satz ohne Zuzahlung.</b> Normal wären beim günstigsten, dem <b>${hinweis.satz}. Satz</b>, <b>${L.euro(hinweis.zuzahlungNormal)}</b> Zuzahlung fällig.</div>
+            <div class="small" style="margin-top:4px">${hinweis.unterEinkauf
+              ? html`Achtung: Das Budget liegt sogar unter dem RFZ-Preis. Bei 0 € Zuzahlung zahlt KKD ${L.euro(-L.round2(L.budgetFor(f, settings) - calced.find((x) => x.satz === hinweis.satz).endbetrag))} drauf.`
+              : html`Auf 0 € abrunden heißt: Aufschlag nur ${String(hinweis.effAufschlag).replace(".", ",")} % statt ${settings.aufschlagProzent} %.`}</div>
+            <div class="actions" style="margin-top:8px">
+              <label class="check small"><input type="checkbox" checked=${zeroConfirm} onChange=${(e) => setZeroConfirm(e.target.checked)} /> Ich bestätige die Abrundung auf 0 €</label>
+              <button class="btn warn" disabled=${!zeroConfirm} onClick=${() => { setZeroConfirm(false); set({ angebote: setOffer(hinweis.satz, { nullBestaetigt: { by: st.absender || "", at: nowIso() } }) }, `Satz ${hinweis.satz} auf 0 € Zuzahlung abgerundet (statt ${L.euro(hinweis.zuzahlungNormal)})`); }}>${hinweis.satz}. Satz auf 0 € abrunden</button>
+            </div>
+          </div>` : null}
+          <div class="actions">
+            <button class=${"btn" + (f.status === "angebote" ? " primary" : "")} onClick=${openNutzer} disabled=${ro}>Mail an Nutzer erstellen</button>
+            ${f.anNutzerAm ? html`<span class="tag ok">an Nutzer gesendet ${L.deDate(f.anNutzerAm.slice(0, 10))}</span>` : null}
+          </div>
+        ` : null}
+      </section>
+
+      <section class=${f.status === "nutzer" || f.status === "entschieden" ? "card focus" : "card"}>
+        <h3><span class="n">3</span> Entscheidung des Nutzers & Bestellung</h3>
+        ${calced.length ? html`
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${calced.map((o) => html`<label class="check" style="border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:${o.satz === f.gewaehlterSatz ? "var(--ok-soft)" : "var(--surface)"}">
+              <input type="radio" name=${"satz-" + f.id} checked=${o.satz === f.gewaehlterSatz} disabled=${ro}
+                onChange=${() => set({ gewaehlterSatz: o.satz, status: sIdx < L.STATUS_IDX.entschieden ? "entschieden" : f.status }, `Nutzer hat ${o.satz}. Satz gewählt`)} />
+              <span><b>${o.satz}. Satz</b> <span class="small muted">${o.zuzahlung === 0 ? "ohne Zuzahlung" : o.zuzahlung != null ? L.euro(o.zuzahlung) : ""}</span></span>
+            </label>`)}
+          </div>
+          ${chosen ? html`<div class="small muted" style="margin-top:8px">${L.felgeText(chosen)} · ${L.reifenText(chosen)} · Beleg-Nr. <span class="mono">${chosen.belegNr || "–"}</span>${chosen.zuzahlung > 0 ? html` · <b class="zzx">Zuzahlung ${L.euro(chosen.zuzahlung)} privat</b>` : null}</div>` : null}
+          <div class="actions">
+            <button class=${"btn" + (f.status === "entschieden" ? " primary" : "")} onClick=${openBestellung} disabled=${ro || !f.gewaehlterSatz}>Bestell-Mail an RFZ erstellen</button>
+            ${f.bestelltAm ? html`<span class="tag ok">bestellt ${L.deDate(f.bestelltAm)}</span>` : null}
+          </div>` : html`<p class="muted small" style="margin:0">Sobald Angebote eingelesen sind, hier den gewählten Satz anklicken.</p>`}
+      </section>
+      `}
+
+      <section class=${f.status === "bestellt" || f.status === "angeliefert" ? "card focus" : "card"}>
+        <h3><span class="n">${selbst ? "" : "4"}</span> Anlieferung & Auslieferung</h3>
+        <div class="grid3">
+          <${Field} label="Ablauf"><select id="d-ablauf" value=${f.ablauf || ""} disabled=${ro} onChange=${(e) => set({ ablauf: e.target.value })}>
+            <option value="">– wählen –</option>${L.ABLAEUFE.map((a) => html`<option>${a}</option>`)}</select><//>
+          <${Field} label="Empfänger"><select id="d-empf" value=${f.empfaengerId || ""} disabled=${ro} onChange=${(e) => {
+            const em = (settings.empfaenger || []).find((x) => x.id === e.target.value);
+            set({ empfaengerId: e.target.value, adresse: em ? em.adresse : f.adresse, ablauf: f.ablauf || (em ? em.ablauf : "") }, "Empfänger: " + (em ? em.name : "–"));
+          }}><option value="">– wählen –</option>${(settings.empfaenger || []).map((x) => html`<option value=${x.id}>${x.name}</option>`)}</select><//>
+          <${Field} label="Angeliefert am"><input id="d-anl" type="date" value=${f.anlieferung || ""} disabled=${ro} onChange=${(e) => set({ anlieferung: e.target.value || null, status: e.target.value && sIdx < L.STATUS_IDX.angeliefert ? "angeliefert" : f.status }, e.target.value ? "Angeliefert am " + L.deDate(e.target.value) : "Anlieferdatum entfernt")} /><//>
+          <${Field} label="Adresse" full=${true}><textarea id="d-addr" style="min-height:54px" value=${f.adresse || ""} disabled=${ro} onChange=${(e) => set({ adresse: e.target.value })}></textarea><//>
+        </div>
+        <div class="actions">
+          ${!f.anlieferung ? html`<button class=${"btn" + (f.status === "bestellt" ? " primary" : "")} disabled=${ro} onClick=${() => set({ anlieferung: L.todayIso(), status: sIdx < L.STATUS_IDX.angeliefert ? "angeliefert" : f.status }, "Heute angeliefert")}>Heute angeliefert</button>` : null}
+          <button class=${"btn" + (f.status === "angeliefert" && !f.baendchen ? " primary" : "")} onClick=${makeBaendchen}>Bändchen (PDF)</button>
+          <label class="check"><input type="checkbox" checked=${!!f.baendchen} disabled=${ro} onChange=${(e) => set({ baendchen: e.target.checked })} /> Bändchen dran</label>
+          ${f.ablauf === "Schicken" ? html`<label class="check"><input type="checkbox" checked=${!!f.upsSticker} disabled=${ro} onChange=${(e) => set({ upsSticker: e.target.checked }, e.target.checked ? "UPS-Sticker da" : null)} /> UPS-Sticker</label>` : null}
+        </div>
+        <div class="actions">
+          ${f.status !== "erledigt" ? html`<button class=${"btn" + (f.status === "angeliefert" ? " primary" : "")} disabled=${ro || !f.anlieferung}
+            onClick=${() => set({ status: "erledigt", ausgeliefertAm: L.todayIso() }, `${f.ablauf === "Schicken" ? "Verschickt" : f.ablauf === "Bleiben" ? "Ins Fahrzeug gelegt" : f.ablauf === "Einlagern" ? "Eingelagert" : "Ausgeliefert"}${empf ? " (" + empf.name + ")" : ""}`)}>
+            ${f.ablauf === "Schicken" ? "Als verschickt markieren" : f.ablauf === "Bleiben" ? "Ins Fahrzeug gelegt" : f.ablauf === "Einlagern" ? "Als eingelagert markieren" : "Als ausgeliefert markieren"}</button>`
+            : html`<span class="tag ok">erledigt ${L.deDate(f.ausgeliefertAm)}</span>`}
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>Kommentar & Status</h3>
+        <div class="grid2">
+          <${Field} label="Kommentar" full=${true}><textarea id="d-komm" value=${f.kommentar || ""} disabled=${ro} onChange=${(e) => set({ kommentar: e.target.value })}></textarea><//>
+          <${Field} label="Wartet auf … (leer = läuft)"><input id="d-hold" value=${f.hold || ""} disabled=${ro} placeholder="z. B. COC-Papiere, Go von Herbrand" onChange=${(e) => set({ hold: e.target.value.trim() }, e.target.value.trim() ? "Wartet: " + e.target.value.trim() : "Wartet nicht mehr")} /><//>
+          <${Field} label="Status manuell setzen"><select id="d-status" value=${f.status} disabled=${ro} onChange=${(e) => set({ status: e.target.value }, "Status manuell: " + (L.STATUS.find((s) => s.id === e.target.value) || {}).label)}>
+            ${L.STATUS.map((s) => html`<option value=${s.id}>${s.label}</option>`)}</select><//>
+        </div>
+        ${(f.log || []).length ? html`<div style="margin-top:14px"><div class="small faint" style="margin-bottom:6px">Verlauf</div>
+          <ul class="log">${(f.log || []).slice().reverse().map((e, i) => html`<li key=${i}><time>${new Date(e.at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</time><span>${e.text}${e.by ? html` <span class="faint">· ${e.by}</span>` : null}</span></li>`)}</ul></div>` : null}
+        ${!ro ? html`<div class="actions" style="margin-top:16px">
+          ${confirmDel ? html`<span class="small">Vorgang wirklich löschen?</span>
+            <button class="btn danger" onClick=${async () => { await deleteFall(f.id); onClose(); toast("Vorgang gelöscht"); }}>Ja, löschen</button>
+            <button class="btn ghost" onClick=${() => setConfirmDel(false)}>Abbrechen</button>`
+          : html`<button class="btn ghost danger sm" onClick=${() => setConfirmDel(true)}>Vorgang löschen</button>`}
+        </div>` : null}
+      </section>
+    </div>
+  </aside>
+  ${mailDlg ? html`<${MailDialog} ...${mailDlg} onClose=${() => setMailDlg(null)} />` : null}
+  `;
+}
+
+// =====================================================================
+// Vorgänge (Übersicht)
+// =====================================================================
+function nextAction(f, settings) {
+  if (f.hold) return "Wartet: " + f.hold;
+  if (f.bezug === "selbst" && f.status === "bestellt") return "Selbst bestellt, Anlieferung abwarten";
+  if (f.status === "angelegt" && !f.coc) return "CoC-Papier fehlt, dann bei RFZ anfragen";
+  if (f.status === "angebote" && L.budgetFor(f, settings) == null) return "Fahrerklasse eintragen";
+  if (f.status === "angeliefert") {
+    const todo = [];
+    if (!f.baendchen) todo.push("Bändchen");
+    if (f.ablauf === "Schicken" && !f.upsSticker) todo.push("UPS-Sticker");
+    if (!f.ablauf) todo.push("Ablauf festlegen");
+    return todo.length ? todo.join(", ") + " fehlt" : (f.ablauf === "Fahren" ? "Fahren: " : f.ablauf === "Schicken" ? "Verschicken: " : f.ablauf === "Bleiben" ? "Ins Fahrzeug legen" : f.ablauf === "Einlagern" ? "Einlagern" : "") + (f.ablauf === "Fahren" || f.ablauf === "Schicken" ? ((S.settings.empfaenger.find((e) => e.id === f.empfaengerId) || {}).name || "Empfänger wählen") : "");
+  }
+  return (L.STATUS.find((s) => s.id === f.status) || {}).next || "";
+}
+
+function Vorgaenge({ openId, setOpenId }) {
+  const st = useStore();
+  const [filter, setFilter] = useState(lsGet("kkd-filter") || "offen");
+  const [q, setQ] = useState("");
+  useEffect(() => lsSet("kkd-filter", filter), [filter]);
+
+  const counts = useMemo(() => {
+    const c = {}; for (const s of L.STATUS) c[s.id] = 0;
+    let hold = 0, selbst = 0, offen = 0;
+    for (const f of st.faelle) { c[f.status] = (c[f.status] || 0) + 1; if (f.hold && f.status !== "erledigt") hold++; if (f.bezug === "selbst" && f.status !== "erledigt") selbst++; if (f.status !== "erledigt") offen++; }
+    return { c, hold, selbst, offen };
+  }, [st.faelle]);
+
+  const list = useMemo(() => {
+    const qq = q.trim().toLowerCase();
+    let l = st.faelle.filter((f) => {
+      if (filter === "offen" && f.status === "erledigt") return false;
+      if (filter === "hold" && !(f.hold && f.status !== "erledigt")) return false;
+      if (filter === "selbst" && !(f.bezug === "selbst" && f.status !== "erledigt")) return false;
+      if (L.STATUS_IDX[filter] != null && f.status !== filter) return false;
+      if (qq) {
+        const hay = [f.vorname, f.nachname, f.fin, f.marke, f.modell, f.kennzeichen, f.email, f.kommentar].join(" ").toLowerCase();
+        if (!hay.includes(qq)) return false;
+      }
+      return true;
+    });
+    l.sort((a, b) => (L.STATUS_IDX[a.status] - L.STATUS_IDX[b.status]) || String(a.statusAt || "").localeCompare(String(b.statusAt || "")));
+    return l;
+  }, [st.faelle, filter, q]);
+
+  return html`
+    <div class="flow" role="group" aria-label="Status-Filter">
+      ${L.STATUS.map((s, i) => html`<button key=${s.id} aria-pressed=${filter === s.id} onClick=${() => setFilter(filter === s.id ? "offen" : s.id)}>
+        <div class="step">${String(i + 1).padStart(2, "0")}</div><div class="n">${counts.c[s.id] || 0}</div><div class="l">${s.label}</div></button>`)}
+    </div>
+    <div class="toolbar">
+      <input class="search" id="search" type="search" placeholder="Suchen: Name, FIN, Modell, Kennzeichen …" value=${q} onInput=${(e) => setQ(e.target.value)} />
+      <div class="chipsel" role="group" aria-label="Ansicht">
+        <button aria-pressed=${filter === "offen"} onClick=${() => setFilter("offen")}>Offen ${counts.offen}</button>
+        <button aria-pressed=${filter === "hold"} onClick=${() => setFilter("hold")}>Wartet ${counts.hold}</button>
+        <button aria-pressed=${filter === "selbst"} onClick=${() => setFilter("selbst")}>Selbst bestellt ${counts.selbst}</button>
+        <button aria-pressed=${filter === "alle"} onClick=${() => setFilter("alle")}>Alle ${st.faelle.length}</button>
+      </div>
+    </div>
+    <div class="list">
+      <div class="row row-head"><div>Nutzer</div><div class="veh">Fahrzeug</div><div class="bud">Budget</div><div>Status</div><div class="next">Nächster Schritt</div><div class="age">Tage</div></div>
+      ${list.length ? list.map((f) => {
+        const b = L.budgetFor(f, st.settings);
+        const d = L.daysSince(f.statusAt);
+        return html`<div class=${"row" + (openId === f.id ? " sel" : "")} key=${f.id} role="button" tabindex="0"
+          onClick=${() => setOpenId(f.id)} onKeyDown=${(e) => { if (e.key === "Enter") setOpenId(f.id); }}>
+          <div style="min-width:0"><div class="name">${L.fullName(f) || "Ohne Namen"}</div>
+            <div class="small faint">${f.gewaehlterSatz ? f.gewaehlterSatz + ". Satz" : ""}${f.bezug === "selbst" ? html` <span class="tag self">selbst</span>` : null}</div></div>
+          <div class="veh"><div>${L.fahrzeugText(f)}</div><div class="small faint">${f.fin ? html`<${FinText} fin=${f.fin} />` : (f.kennzeichen || "")}</div></div>
+          <div class="bud num small">${b != null ? L.euro(b) : html`<span class="faint">–</span>`}</div>
+          <div><${StatusPill} status=${f.status} /></div>
+          <div class="next small">${f.hold ? html`<span class="tag hold">${nextAction(f, st.settings)}</span>` : nextAction(f, st.settings)}</div>
+          <div class="age">${d != null && f.status !== "erledigt" ? d + " T" : ""}</div>
+        </div>`;
+      }) : html`<div class="empty">${st.mode === "loading" ? html`<span class="spinner"></span> Lade Vorgänge …` : st.faelle.length ? "Keine Vorgänge für diesen Filter." : html`Noch keine Vorgänge. Leg den ersten über <b>Neuer Vorgang</b> an und zieh das CoC-Papier hinein.`}</div>`}
+    </div>`;
+}
+
+// =====================================================================
+// Auslieferung (wie die Excel-Liste)
+// =====================================================================
+function Auslieferung({ setOpenId }) {
+  const st = useStore();
+  const [scope, setScope] = useState("offen");
+  const [group, setGroup] = useState(lsGet("kkd-group") === "1");
+  const [sel, setSel] = useState({});
+  useEffect(() => lsSet("kkd-group", group ? "1" : "0"), [group]);
+  const ro = st.readonly;
+
+  const rows = useMemo(() => {
+    let l = st.faelle.filter((f) => scope === "alle" ? L.STATUS_IDX[f.status] >= L.STATUS_IDX.bestellt : (f.status === "bestellt" || f.status === "angeliefert"));
+    l.sort((a, b) => String(a.anlieferung || "9999").localeCompare(String(b.anlieferung || "9999")) || L.fullName(a).localeCompare(L.fullName(b)));
+    return l;
+  }, [st.faelle, scope]);
+
+  const empfName = (f) => ((st.settings.empfaenger || []).find((e) => e.id === f.empfaengerId) || {}).name || "";
+  const grouped = useMemo(() => {
+    if (!group) return [["", rows]];
+    const m = new Map();
+    for (const f of rows) { const k = (f.ablauf || "Ablauf offen") + " · " + (empfName(f) || "Empfänger offen"); if (!m.has(k)) m.set(k, []); m.get(k).push(f); }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [rows, group, st.settings]);
+
+  const selected = rows.filter((f) => sel[f.id]);
+  const allSel = rows.length && selected.length === rows.length;
+
+  async function bulkBaendchen() {
+    const list = selected.length ? selected : rows.filter((f) => f.status === "angeliefert" && !f.baendchen);
+    if (!list.length) { toast("Keine Vorgänge ausgewählt."); return; }
+    try {
+      const blob = window.Pdfs.baendchen(list.map((f) => ({ name: L.fullName(f), fin: f.fin || "", modell: L.fahrzeugText(f), satz: f.gewaehlterSatz })));
+      const ok = await saveFile(`Baendchen_${L.todayIso()}_${list.length}.pdf`, blob);
+      if (ok) { for (const f of list) if (!f.baendchen && !ro) await updateFall(f.id, { baendchen: true }, "Bändchen erstellt").catch(() => {}); }
+    } catch (e) { toast("Bändchen konnten nicht erstellt werden: " + (e.message || e)); }
+  }
+
+  async function bulkDone() {
+    for (const f of selected) {
+      if (f.status === "angeliefert") await updateFall(f.id, { status: "erledigt", ausgeliefertAm: L.todayIso() }, "Ausgeliefert (Sammelaktion)").catch(() => {});
+    }
+    setSel({});
+  }
+
+  async function exportCsv() {
+    const head = ["Status", "Name", "Satz", "FIN", "Modell", "Ablauf", "Empfänger", "Adresse", "Anlieferung", "UPS Sticker", "Bändchen", "Bestellt am", "Ausgeliefert am", "Kommentar"];
+    const esc = (v) => { const s = String(v == null ? "" : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [head.join(";")].concat(rows.map((f) => [
+      (L.STATUS.find((s) => s.id === f.status) || {}).label, L.fullName(f), f.gewaehlterSatz ? f.gewaehlterSatz + ".Satz" : "", f.fin, L.fahrzeugText(f), f.ablauf, empfName(f), f.adresse,
+      L.deDate(f.anlieferung), f.upsSticker ? "x" : "", f.baendchen ? "x" : "", L.deDate(f.bestelltAm), L.deDate(f.ausgeliefertAm), f.kommentar,
+    ].map(esc).join(";")));
+    await saveFile(`Uebersicht_WKR_${L.todayIso()}.csv`, new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }));
+  }
+
+  return html`
+    <div class="toolbar">
+      <div class="chipsel" role="group" aria-label="Umfang">
+        <button aria-pressed=${scope === "offen"} onClick=${() => setScope("offen")}>Bestellt & angeliefert</button>
+        <button aria-pressed=${scope === "alle"} onClick=${() => setScope("alle")}>inkl. ausgeliefert</button>
+      </div>
+      <label class="check small"><input type="checkbox" checked=${group} onChange=${(e) => setGroup(e.target.checked)} /> nach Ablauf & Empfänger gruppieren</label>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onClick=${bulkBaendchen}>${selected.length ? `Bändchen für ${selected.length} (PDF)` : "Bändchen für alle offenen (PDF)"}</button>
+        <button class="btn" disabled=${ro || !selected.length} onClick=${bulkDone}>Auswahl ausgeliefert</button>
+        <button class="btn ghost" onClick=${exportCsv}>Als CSV (Excel)</button>
+      </div>
+    </div>
+    <div class="deliv-wrap">
+      <table class="deliv">
+        <thead><tr>
+          <th><input type="checkbox" aria-label="Alle auswählen" checked=${!!allSel} onChange=${(e) => { const n = {}; if (e.target.checked) rows.forEach((f) => { n[f.id] = true; }); setSel(n); }} /></th>
+          <th>Status</th><th>Name</th><th>Satz</th><th>Fahrzeug</th><th>Ablauf</th><th>Empfänger / Adresse</th><th>Anlieferung</th><th class="c">Bändchen</th><th class="c">UPS</th><th>Kommentar</th>
+        </tr></thead>
+        <tbody>
+          ${rows.length ? grouped.map(([g, list]) => html`
+            ${group ? html`<tr class="group-h"><td colspan="11">${g} · ${list.length}</td></tr>` : null}
+            ${list.map((f) => html`<tr key=${f.id}>
+              <td><input type="checkbox" aria-label=${"Auswählen " + L.fullName(f)} checked=${!!sel[f.id]} onChange=${(e) => setSel(Object.assign({}, sel, { [f.id]: e.target.checked }))} /></td>
+              <td><${StatusPill} status=${f.status} /></td>
+              <td><a href="#" onClick=${(e) => { e.preventDefault(); setOpenId(f.id); }}><b>${L.fullName(f)}</b></a>${f.hold ? html`<div><span class="tag hold">${f.hold}</span></div>` : null}</td>
+              <td class="num">${f.gewaehlterSatz ? f.gewaehlterSatz + ". Satz" : (f.bezug === "selbst" ? html`<span class="tag self">selbst</span>` : "–")}</td>
+              <td>${L.fahrzeugText(f)}<div class="small faint">${f.fin ? html`<${FinText} fin=${f.fin} />` : (f.kennzeichen || "")}</div></td>
+              <td>${f.ablauf || html`<span class="faint">–</span>`}</td>
+              <td><div>${empfName(f) || html`<span class="faint">–</span>`}</div><div class="addr">${f.adresse || ""}</div></td>
+              <td class="num">${f.anlieferung ? L.deDate(f.anlieferung) : html`<button class="btn sm" disabled=${ro} onClick=${() => updateFall(f.id, { anlieferung: L.todayIso(), status: "angeliefert" }, "Heute angeliefert").catch(() => {})}>heute</button>`}</td>
+              <td class="c"><input type="checkbox" aria-label="Bändchen" checked=${!!f.baendchen} disabled=${ro} onChange=${(e) => updateFall(f.id, { baendchen: e.target.checked }).catch(() => {})} /></td>
+              <td class="c">${f.ablauf === "Schicken" ? html`<input type="checkbox" aria-label="UPS-Sticker" checked=${!!f.upsSticker} disabled=${ro} onChange=${(e) => updateFall(f.id, { upsSticker: e.target.checked }).catch(() => {})} />` : html`<span class="faint">–</span>`}</td>
+              <td class="small" style="max-width:260px">${f.kommentar || ""}</td>
+            </tr>`)}
+          `) : html`<tr><td colspan="11" class="empty">Nichts in der Auslieferung. Vorgänge erscheinen hier, sobald sie bei RFZ bestellt sind.</td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// =====================================================================
+// Einstellungen
+// =====================================================================
+function Einstellungen() {
+  const st = useStore();
+  const [s, setS] = useState(() => clone(st.settings));
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => { if (!dirty) setS(clone(st.settings)); }, [st.settings]);
+  const up = (patch) => { setS(Object.assign({}, s, patch)); setDirty(true); };
+  const ro = st.readonly;
+
+  return html`<div class="settings">
+    <div class="toolbar"><h1 class="page" style="margin:0">Einstellungen</h1>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        ${dirty ? html`<button class="btn ghost" onClick=${() => { setS(clone(st.settings)); setDirty(false); }}>Verwerfen</button>` : null}
+        <button class="btn primary" disabled=${!dirty || ro} onClick=${async () => { await saveSettings(s); setDirty(false); toast("Einstellungen gespeichert"); }}>Speichern</button>
+      </div>
+    </div>
+
+    <section class="card"><h3>Ich bin</h3>
+      <div class="grid3">
+        <${Field} label="Absender in Mails (nur auf diesem Gerät gemerkt)"><select id="s-me" value=${st.absender} onChange=${(e) => { S.absender = e.target.value; lsSet("kkd-absender", e.target.value); emit(); }}>
+          ${s.absender.map((a) => html`<option>${a}</option>`)}</select><//>
+        <${Field} label="Absender-Namen (Komma-getrennt)"><input id="s-abs" value=${s.absender.join(", ")} onChange=${(e) => up({ absender: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /><//>
+      </div>
+    </section>
+
+    <section class="card"><h3>Preise & Budgets</h3>
+      <div class="grid3" style="margin-bottom:12px">
+        <${Field} label="Aufschlag auf RFZ-Endbetrag (brutto) in %"><input id="s-auf" inputmode="decimal" value=${String(s.aufschlagProzent).replace(".", ",")} onChange=${(e) => up({ aufschlagProzent: parseNum(e.target.value) || 0 })} /><//>
+        <${Field} label="Anhang an Nutzer-Mail (Standard)"><select id="s-anh" value=${s.anhangNutzer} onChange=${(e) => up({ anhangNutzer: e.target.value })}>
+          <option value="uebersicht">App-Übersicht ohne RFZ-Preise</option><option value="op">RFZ-PDF „ohne Preise“</option></select><//>
+      </div>
+      <div class="tbl-wrap"><table class="t">
+        <thead><tr><th>Fahrerklasse</th><th class="r">Budget</th><th class="r">Budget voll elektrisch</th></tr></thead>
+        <tbody>${s.klassen.map((k, i) => html`<tr key=${k.id}>
+          <td><input class="f" style="border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--surface);width:100%" value=${k.label} aria-label="Bezeichnung" onChange=${(e) => { const n = clone(s.klassen); n[i].label = e.target.value; up({ klassen: n }); }} /></td>
+          <td class="r"><input class="inline-num" style="width:90px" inputmode="decimal" aria-label="Budget" value=${k.budget} onChange=${(e) => { const n = clone(s.klassen); n[i].budget = parseNum(e.target.value) || 0; up({ klassen: n }); }} /> €</td>
+          <td class="r"><input class="inline-num" style="width:90px" inputmode="decimal" aria-label="Budget Elektro" value=${k.budgetElektro} onChange=${(e) => { const n = clone(s.klassen); n[i].budgetElektro = parseNum(e.target.value) || 0; up({ klassen: n }); }} /> €</td>
+        </tr>`)}</tbody>
+      </table></div>
+    </section>
+
+    <section class="card"><h3>RFZ</h3>
+      <div class="grid3">
+        <${Field} label="E-Mail RFZ (Christin)"><input id="s-rfz" type="email" value=${s.rfzEmail} onChange=${(e) => up({ rfzEmail: e.target.value.trim() })} placeholder="name@…" /><//>
+        <${Field} label="Anrede in Mails an RFZ"><input id="s-rfza" value=${s.rfzAnrede} onChange=${(e) => up({ rfzAnrede: e.target.value })} /><//>
+        <${Field} label="Lieferadresse für Bestellungen"><input id="s-lief" value=${s.lieferadresse} onChange=${(e) => up({ lieferadresse: e.target.value })} /><//>
+      </div>
+    </section>
+
+    <section class="card"><h3>Empfänger (Autohäuser, Werkstätten)</h3>
+      <div class="tbl-wrap"><table class="t">
+        <thead><tr><th>Name</th><th>Adresse</th><th>Standard-Ablauf</th><th></th></tr></thead>
+        <tbody>${s.empfaenger.map((e, i) => html`<tr key=${e.id}>
+          <td><input style="border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--surface);width:100%;min-width:140px" value=${e.name} aria-label="Name" onChange=${(ev) => { const n = clone(s.empfaenger); n[i].name = ev.target.value; up({ empfaenger: n }); }} /></td>
+          <td><textarea style="border:1px solid var(--line);border-radius:5px;padding:4px 6px;background:var(--surface);width:100%;min-width:200px;min-height:44px" aria-label="Adresse" value=${e.adresse} onChange=${(ev) => { const n = clone(s.empfaenger); n[i].adresse = ev.target.value; up({ empfaenger: n }); }}></textarea></td>
+          <td><select aria-label="Ablauf" value=${e.ablauf} onChange=${(ev) => { const n = clone(s.empfaenger); n[i].ablauf = ev.target.value; up({ empfaenger: n }); }}>${L.ABLAEUFE.map((a) => html`<option>${a}</option>`)}</select></td>
+          <td><button class="btn sm ghost danger" onClick=${() => up({ empfaenger: s.empfaenger.filter((_, j) => j !== i) })}>Entfernen</button></td>
+        </tr>`)}</tbody>
+      </table></div>
+      <div class="actions"><button class="btn sm" onClick=${() => up({ empfaenger: s.empfaenger.concat([{ id: "e" + Date.now().toString(36), name: "Neuer Empfänger", adresse: "", ablauf: "Fahren" }]) })}>Empfänger hinzufügen</button></div>
+    </section>
+
+    <section class="card"><h3>Mail-Vorlagen</h3>
+      <p class="small muted" style="margin:0 0 10px">Platzhalter: {anrede} {name} {vorname} {nachname} {fahrzeug} {fin} {budget} {zuzahlungen} {satz} {beleg} {angebot_datum} {satz_details} {rfz_anrede} {lieferadresse} {coc_reifen} {absender}</p>
+      ${[["anfrage", "Anfrage an RFZ"], ["nutzer", "Angebote an Nutzer"], ["bestell", "Bestellung an RFZ"]].map(([k, lab]) => html`<div class="grid2" style="margin-bottom:14px" key=${k}>
+        <${Field} label=${lab + " – Betreff"} full=${true}><input id=${"s-" + k + "-b"} value=${s.vorlagen[k + "Betreff"]} onChange=${(e) => up({ vorlagen: Object.assign({}, s.vorlagen, { [k + "Betreff"]: e.target.value }) })} /><//>
+        <${Field} label=${lab + " – Text"} full=${true}><textarea id=${"s-" + k + "-t"} style="min-height:180px" value=${s.vorlagen[k + "Text"]} onChange=${(e) => up({ vorlagen: Object.assign({}, s.vorlagen, { [k + "Text"]: e.target.value }) })}></textarea><//>
+      </div>`)}
+      <div class="actions"><button class="btn sm ghost" onClick=${() => up({ vorlagen: clone(L.DEFAULT_SETTINGS.vorlagen) })}>Vorlagen zurücksetzen</button></div>
+    </section>
+  </div>`;
+}
+
+// =====================================================================
+// App
+// =====================================================================
+const VIEWS = [["vorgaenge", "Vorgänge"], ["auslieferung", "Auslieferung"], ["einstellungen", "Einstellungen"]];
+function viewFromHash() { const h = (location.hash || "").replace("#", ""); return VIEWS.some((v) => v[0] === h) ? h : "vorgaenge"; }
+
+function App() {
+  const st = useStore();
+  const [view, setView] = useState(viewFromHash());
+  const [openId, setOpenId] = useState(null);
+  const [neu, setNeu] = useState(false);
+  useEffect(() => { const h = () => setView(viewFromHash()); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
+  const go = (v) => { setView(v); try { location.hash = v; } catch (e) { /* egal */ } };
+
+  return html`
+    <header class="top"><div class="top-in">
+      <div class="brand"><b>KKD Winterräder</b><span>Targo · RFZ</span></div>
+      <nav class="tabs" aria-label="Bereiche">${VIEWS.map(([id, lab]) => html`<button class="tab" aria-current=${view === id ? "page" : null} onClick=${() => go(id)}>${lab}</button>`)}</nav>
+      <div class="top-right">
+        ${st.absender ? html`<span class="small faint">als ${st.absender}</span>` : null}
+        <button class="btn primary" disabled=${st.readonly || st.mode === "loading"} onClick=${() => setNeu(true)}>Neuer Vorgang</button>
+      </div>
+    </div></header>
+    <main class="wrap">
+      ${st.mode === "local" ? html`<div class="banner info">Lokaler Testmodus: Daten bleiben nur in diesem Browser. Im claude.ai-Artifact teilen sich alle Bearbeiter dieselben Daten.</div>` : null}
+      ${st.loadIssue ? html`<div class="banner bad">${st.loadIssue}</div>` : null}
+      ${view === "vorgaenge" ? html`<${Vorgaenge} openId=${openId} setOpenId=${setOpenId} />` : null}
+      ${view === "auslieferung" ? html`<${Auslieferung} setOpenId=${setOpenId} />` : null}
+      ${view === "einstellungen" ? html`<${Einstellungen} />` : null}
+    </main>
+    ${openId ? html`<${Detail} id=${openId} onClose=${() => setOpenId(null)} />` : null}
+    ${neu ? html`<${NeuerVorgang} onClose=${() => setNeu(false)} onCreated=${(id) => { setNeu(false); setOpenId(id); }} />` : null}
+    ${st.toast ? html`<div class="toast" role="status">${st.toast}</div>` : null}
+  `;
+}
+
+render(html`<${App} />`, document.getElementById("app"));
+init();
+})();
+</script>
