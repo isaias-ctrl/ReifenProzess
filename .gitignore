@@ -1,2 +1,6 @@
 node_modules/
 app/_test.html
+
+# Datenexporte enthalten personenbezogene Daten
+migration/data/
+*.zip
