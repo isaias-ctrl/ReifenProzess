@@ -1184,7 +1184,7 @@ function Detail({ id, onClose }) {
             const em = (settings.empfaenger || []).find((x) => x.id === e.target.value);
             set({ empfaengerId: e.target.value, adresse: em ? em.adresse : f.adresse, ablauf: f.ablauf || (em ? em.ablauf : "") }, "Empfänger: " + (em ? em.name : "–"));
           }}><option value="">– wählen –</option>${(settings.empfaenger || []).map((x) => html`<option value=${x.id}>${x.name}</option>`)}</select><//>
-          <${Field} label="Angeliefert am"><input id="d-anl" type="date" value=${f.anlieferung || ""} disabled=${ro} onChange=${(e) => set({ anlieferung: e.target.value || null, status: e.target.value && sIdx < L.STATUS_IDX.angeliefert ? "angeliefert" : f.status }, e.target.value ? "Angeliefert am " + L.deDate(e.target.value) : "Anlieferdatum entfernt")} /><//>
+          <${Field} label="Angeliefert am"><input id="d-anl" type="date" value=${f.anlieferung || ""} disabled=${ro} onChange=${(e) => set({ anlieferung: e.target.value || null, status: e.target.value ? (sIdx < L.STATUS_IDX.angeliefert ? "angeliefert" : f.status) : (f.status === "angeliefert" ? "bestellt" : f.status) }, e.target.value ? "Angeliefert am " + L.deDate(e.target.value) : "Anlieferdatum entfernt")} /><//>
           <${Field} label="Adresse" full=${true}><textarea id="d-addr" style="min-height:54px" value=${f.adresse || ""} disabled=${ro} onChange=${(e) => set({ adresse: e.target.value })}></textarea><//>
         </div>
         <div class="actions">
